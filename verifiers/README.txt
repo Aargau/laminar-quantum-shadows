@@ -1,0 +1,55 @@
+Ancillary Zero-Float Python Verifier and Companion Lean 4 Formalization
+=======================================================================
+
+Manuscript:
+  Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut
+  Covering for Laminar Quantum Functionals
+  Author: Justin Bronder (Corabo Inc., bronder@corabo.com)
+  Date:   December 31, 2026
+
+Requirements:
+  - Python 3.10+ standard library ONLY (zero third-party packages; zero
+    floating-point literals, calls, or identifiers enforced at startup via
+    ast.parse).
+
+Quick Verification Commands (run from repository root or anc/ parent):
+  python -I -B verifiers/verify_laminar_shadows.py --selftest
+
+Companion Zero-Import Lean 4 Formalization (lean/, toolchain leanprover/lean4:v4.37.1):
+  cd lean
+  lake build LaminarQuantumShadows Verify
+
+File Inventory:
+  1. verify_laminar_shadows.py
+     Pure-stdlib zero-float verifier executing four exact rational/integer
+     verification suites plus 10 adversarial negative-control mutation tests
+     (--selftest):
+       - Suite 1: Exact polynomial identity verification of the factored
+         Schoenberg Gram determinant det G_D(alpha_theta) on B_4^max across
+         1,024 rational grid points (strictly exceeding the 3^5 = 243
+         Lagrange interpolation threshold for degree <= 2 per variable),
+         rational Taylor certificate on arccos(3/4) for Eto's uniform shadow,
+         skewed positive non-Euclidean witness, and exact big-integer interval
+         verification of the B-shifted integer-rounded quadratic gadget (B = 2,
+         m = 2^15 = 32,768) on an explicit irrational-weight distribution
+         whose cross-wire exponents are irrational.
+       - Suite 2: Complete enumeration and Star / Path / Branched-Internal
+         wire-shadow dichotomy verification across all 63 nonempty laminar
+         families on k = 4 legs (36 stars, 12 paths, 15 branched) and all 831
+         nonempty laminar families on k = 5 legs (171 stars, 180 paths, 480
+         branched), verifying isometric [0, 1] 1D placements (V_1 = 1) on every
+         path family and dual length-2 planar DFS tours + quartet excesses on
+         every branched-internal family.
+       - Suite 3: Exact rational Gaussian-elimination verification of the
+         Disjoint-Internal-Cuts Remainder Splitting Lemma on B_br (concise
+         2^5 integral demand), alongside the 3x2 non-concise single-leg rank
+         blowup witness and the 2x2x3x3 concise k = 6 nested-internal-cut
+         (S_0 subsetneq S_1) rank blowup witness.
+       - Suite 4: Exhaustive dual-certificate verification that B_br (uniform
+         weight 1/5) has L_inf shadow distance >= 1/10 (attained with equality)
+         from all 561 one-internal-cut laminar families in Eto's class C on
+         5 legs, exact rational Cauchy-Schwarz separation > 1/320 from all
+         5-point Euclidean metrics, verification of the explicit m = 2^25
+         integral 5-tensor separating pair (2,207,619,485,697 >
+         2,207,619,485,696 and 32^63 < 31^64), and exact flattening ranks of
+         Eto Proposition 9.1 (m = 2) and its d = 3 cyclic 3-cycle analogue.

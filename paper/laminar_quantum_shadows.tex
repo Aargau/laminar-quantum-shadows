@@ -1,0 +1,572 @@
+\pdfoutput=1
+\documentclass[11pt]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{microtype}
+\raggedbottom
+\emergencystretch=1.2em
+
+\renewcommand{\UrlBreaks}{\do\/\do\_\do\-\do\.}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue,
+  pdftitle={Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut Covering for Laminar Quantum Functionals},
+  pdfauthor={Justin Bronder}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Sph}{\mathbb{S}}
+
+\title[Shadows and Disjoint Covering for Laminar Quantum Functionals]{Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut Covering for Laminar Quantum Functionals}
+
+\author{Justin Bronder}
+\address{Corabo Inc., San Jose, CA, USA}
+\email{bronder@corabo.com}
+\thanks{ORCID: \href{https://orcid.org/0009-0006-0452-8314}{0009-0006-0452-8314}.}
+\date{December 31, 2026}
+\subjclass[2020]{Primary 15A69; Secondary 68Q17, 52A20, 11J68, 68V20}
+\keywords{asymptotic spectrum of tensors, laminar quantum functionals, arithmetic tensor geometry, modular spectral points, intrinsic volume, Radon's theorem, Lean~4}
+
+\begin{document}
+
+\begin{abstract}
+Eto recently proved that every laminar upper quantum functional $F^\theta$ whose support has at most one internal cut (class $\mathcal{C}$, including all four-leg laminar families) is modular for the arithmetic two-error tensor preorder $\preceq_M$, and separated the uniform functional on $B_4^{\max}$ from the comparison family $K$ of flattening ranks, grouped singleton quantum functionals, and Euclidean modular flats. Eto left open whether modular-flat shadows avoid $\alpha_\theta$ for arbitrary positive weights on $B_4^{\max}$ and whether $F^\theta$ remains modular for two internal cuts such as $B_{\mathrm{br}}$ on five legs.
+
+We resolve the wire-shadow problem for all $k \ge 4$ legs via a planar-DFS two-tour cancellation identity and an axiom-free Lean~4 Radon-sign proof: $\inf_{f \in K(V)} \|\alpha_f - \alpha_\theta\|_\infty > 0$ holds if and only if the laminar tree is neither a star nor a path. Combined with a shifted integer-rounded quadratic gadget and a factored Gram determinant, this yields integral $\preceq_M$-separating pairs on $B_4^{\max}$ for all positive real (including irrational) weights. Finally, concise demand reduction extends arithmetic covering to pairwise-disjoint internal cuts, separating $B_{\mathrm{br}}$ under $\preceq_M$ from all of $K(5) \cup \mathcal{C}$, while general non-tight two-cut modularity remains open.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Let $V$ be a finite set of $|V| = k \ge 2$ tensor legs. Strassen's duality theorem~\cite{Strassen1988,WigdersonZuiddam2026} characterizes asymptotic restriction $S \lesssim T$ between rational $V$-tensors by pointwise dominance $\varphi(S) \le \varphi(T)$ across all spectral points $\varphi \in \Delta_\Q(V)$ (maps to $\R_{\ge 0}$ that are monotone under local linear restriction $\le_\Q$, additive on direct sums $\oplus$, multiplicative on tensor products $\otimes$, and normalized by $\varphi(\langle r \rangle) = r$ on unit tensors). Arithmetic tensor geometry~\cite{OpenAIATG,AlpogeLean,EtoIntegers} introduces a two-error arithmetic relaxation $S \preceq_M T$: for every $\varepsilon > 0$ and integer $c \ge 1$, all sufficiently large powers $S^{\otimes n}$ are obtained from $\mu \le 2^{\varepsilon n}$ copies of $T^{\otimes n}$ via local dyadic matrices $M_v$ over $\Z[1/2]$ of entry height $O(n)$, up to a congruence error $G_n$ with entries in $2^{cn}\Z$ and an archimedean error $L_n$ with entries of magnitude at most $2^{-cn}$. Since $S \lesssim T$ implies $S \preceq_M T$ for $T \ne 0$~\cite[Proposition~4.12]{EtoIntegers}, Eto's Question~4.13~\cite{EtoIntegers} asks whether $\preceq_M$ coincides with $\lesssim$ on rational tensors with $k \ge 3$ legs---equivalently, whether every rational spectral point lies in the modular spectrum $\Delta_M(V) \subseteq \Delta_\Q(V)$ of $\preceq_M$-monotone spectral points (see Gehring~\cite{GehringLean,GehringHex} for low-rank and diagonal three-leg cases).
+
+Prior to Eto's December~30, 2026 work~\cite{EtoModular}, three families of modular spectral points were known on a general leg set $V$, forming the comparison family $K(V)$:
+\begin{enumerate}[label=\textup{(K\arabic*)},leftmargin=*]
+  \item flattening ranks $R_b$ across bipartitions (cuts) $b = \{S, V \setminus S\}$~\cite[Lemma~5.2]{OpenAIATG}, \cite{GehringLean};
+  \item singleton quantum functionals $\mathrm{res}\, F^\eta$ ($\eta \in \mathcal{P}(V)$) of Christandl, Vrana, and Zuiddam~\cite[Corollary~3.31]{CVZ2023}, modular via upper support-rate monotonicity~\cite{GehringLean,SDW2026}, together with their leg-merged compositions $\mathrm{res}\, F^\eta \circ \mathrm{merge}_\pi$ ($\pi \in \mathrm{part}(V)$, $|\pi| \ge 2$), labeled \textup{(K3)}; and
+  \item spectral points $R_y$ attached to planar~\cite{AlpogeLean,EtoIntegers} and $d$-dimensional Euclidean modular flats~\cite[Theorem~5.8]{OpenAIATG} placed at non-constant configurations $y : V \to \R^d$ (together with $R_y \circ \mathrm{merge}_\pi$), labeled \textup{(K4)} for $d = 2$ and \textup{(K5)} for $d \ge 1$.
+\end{enumerate}
+
+For any laminar (pairwise non-crossing) family $B \subseteq \mathrm{bipart}(V)$ and probability distribution $\theta \in \mathcal{P}(B)$, Vrana and Zuiddam~\cite[Theorem~6.8]{VZ2026} proved that the upper quantum functional $F^\theta$~\cite{CVZ2023,BCFLN2026} belongs to $\Delta_\C(V)$ and is the largest complex spectral point bounded above by the weighted geometric mean of flattening ranks $w_\theta := \prod_{b \in B} R_b^{\theta(b)}$. Let $p(B) \in \mathrm{part}(V)$ denote the coarsest common refinement of $B$ (legs unseparated by $B$ share a part); a cut $b \in B$ is \emph{internal} if neither of its sides is a single part of $p(B)$~\cite[Definition~6.3]{EtoModular}. Writing $\mathcal{C}$ for the class of nonempty laminar families with at most one internal cut, Eto~\cite[Theorems~A--D]{EtoModular} proved that $\mathrm{res}\, F^\theta \in \Delta_M(V)$ whenever $\mathrm{supp}(\theta) \in \mathcal{C}$ (covering every four-leg laminar family) and constructed an integral four-tensor pair $(S, T)$ separated under $\preceq_M$ by the uniform weight $\theta = (\frac15)^5$ on
+\begin{equation}\label{eq:b4max}
+  B_4^{\max} \;:=\; \bigl\{A|BCD,\; B|ACD,\; C|ABD,\; D|ABC,\; AB|CD\bigr\},
+\end{equation}
+but invisible to all of $K = K(\{A,B,C,D\})$. Eto's separation relied on the wire shadow $\alpha_f \in [0, 1]^{\binom{V}{2}}$ defined by $f(\langle m \rangle_{uv}) = m^{\alpha_f(uv)}$ on two-leg wires $\langle m \rangle_{uv}$ ($m \ge 1$). For uniform $\theta = (\frac15)^5$, Eto evaluated the first intrinsic volume $V_1$ of the regular-base tetrahedron with distances $a^* = (\frac25,\frac25,\frac35,\frac35,\frac35,\frac35)$ via dihedral angles $\arccos(3/4)$ to obtain $V_1(a^*) = \frac15(8 - \frac{14}{\pi}\arccos\frac34) < 1$. In~\cite[\S9.3]{EtoModular}, Eto observed that \textup{(K1)}--\textup{(K3)} avoid $\alpha_\theta$ for every strictly positive weight $\theta$ on $B_4^{\max}$, but left open whether the Euclidean modular-flat shadows \textup{(K4)} and \textup{(K5)} ($\{\alpha \text{ Euclidean} : V_1(\alpha) = 1\}$) avoid every such $\alpha_\theta$. In~\cite[\S\S9.1--9.2]{EtoModular}, Eto further analyzed why Theorem~A breaks down for two internal cuts, such as the five-leg family
+\begin{equation}\label{eq:bbr}
+  B_{\mathrm{br}} \;:=\; \bigl\{A|BCDE,\; C|ABDE,\; E|ABCD,\; AB|CDE,\; CD|ABE\bigr\},
+\end{equation}
+identifying two separate obstacles: (1) failure of $I_5$-goodness ($F^\theta(a) < w_\theta(a)$ on an explicit jointly irreducible $0/1$ five-tensor $a \in I_5$,~\cite[Proposition~9.1]{EtoModular}), and (2) failure of single-leg projector remainder splitting in the arithmetic covering lemma~\cite[Theorem~7.6]{EtoModular} even when $F^\theta(a) = w_\theta(a)$ is assumed.
+
+\subsection{Main results and reader's guide}
+\label{subsec:main-results}
+
+This paper resolves Eto's~\cite[\S9.3]{EtoModular} all-weight separation problem, characterizes wire-shadow separation across all laminar families on arbitrary $k \ge 4$ legs, and removes Eto's second~\cite[\S9.1]{EtoModular} obstruction for all pairwise-disjoint internal cuts---yielding strict $\preceq_M$-separation of $B_{\mathrm{br}}$ beyond both $K(5)$ and Eto's entire one-internal-cut class $\mathcal{C}$:
+
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+  \item \textbf{Two-tour boundary-quartet cancellation and complete $k$-leg wire-shadow dichotomy (Sections~\ref{sec:prelim}--\ref{sec:dichotomy}).} Proposition~\ref{prop:v1-green} gives a self-contained spherical Green's theorem proof that Eto's dihedral-angle formula $V_1(P) = \frac{1}{2\pi}\sum_e \ell_e(\pi - \vartheta_e)$~\cite[Lemma~8.4]{EtoModular} equals $c_d \int_{\Sph^{d-1}} \mathrm{width}_u(P)\,d\sigma(u)$ in every dimension $d \ge 1$. While naive restriction to a four-leaf quartet fails because $V_1(\mathrm{conv}(y(Q))) < W(Q) < 1$ and $V_1(\mathrm{conv}(y(Q))) \le V_1(\mathrm{conv}(y(V))) = 1$ point in the same direction (Remark~\ref{rem:naive-quartet-fails}), Theorem~\ref{thm:two-tour-cancellation} proves that reversing the planar depth-first-search (DFS) traversal of one side of an internal cut cancels all $k - 2$ internal tour edges between two length-$2$ closed tours, isolating crossing segments on a four-leaf boundary quartet. Combined with a division-free Radon elimination proof (Lemma~\ref{lem:radon-crossing}, formalized without axioms in Lean~4.37.1), Theorem~\ref{thm:kleg-dichotomy} proves an exact equivalence for every nonempty laminar family $B$ on $k \ge 4$ legs and $\theta \in \mathcal{P}(B)$ with $\mathrm{supp}(\theta) = B$:
+  \[
+    \rho_\infty(\theta) \;:=\; \inf_{f \in K(V)} \|\alpha_f - \alpha_\theta\|_\infty > 0
+    \quad \Longleftrightarrow \quad
+    T_B \text{ is neither a star nor a path.}
+  \]
+  Surprisingly, path laminar trees with one or more internal cuts ($12$ of the $27$ one-internal-cut families on $4$ legs and $180$ families on $5$ legs, Table~\ref{tab:census}) embed isometrically onto $[0, 1] \subset \R^1$ with $V_1 = 1$, colliding identically with $1\mathrm{D}$ modular-flat shadows. On $B_4^{\max}$, Proposition~\ref{prop:gram-det} establishes an exact factored Schoenberg Gram determinant classifying which positive weights $\theta$ are $3\mathrm{D}$, $2\mathrm{D}$, or non-Euclidean.
+  \item \textbf{All-weight $\preceq_M$-separation via a $B$-shifted integer-rounded quadratic gadget (Section~\ref{sec:gadget}).} Eto's quadratic gadget~\cite[Lemma~8.7]{EtoModular} requires rational target values $a_e = F^\theta(U_e)$, restricting direct wire powers $m = 2^{qj}$ to rational weights $\theta \in \Q^5$ and blowing up $m$ with the denominator $q$. Theorem~\ref{thm:all-weight-separation} shifts the unit-tensor summand from $\langle 1 \rangle$ to $\langle B \rangle$ ($B = \lfloor |E|/4 \rfloor + 1$, so $B = 2$ on four legs) and rounds $a_e := \lfloor m^{\alpha_\theta(e)} + \frac12 \rfloor \in \N$, constructing explicit integral separating pairs $(S_\theta, T_\theta)$ with $S_\theta \not\preceq_M T_\theta$ and $f(S_\theta) < f(T_\theta)$ ($\forall\, f \in K$) for \emph{every} real positive weight $\theta \in \R_{>0}^5$---including irrational weights with transcendental wire values---at wire dimension $m \asymp \rho_\infty(\theta)^{-1/\mu_{\min}(\theta)}$.
+  \item \textbf{Concise demand reduction, disjoint two-cut arithmetic covering, and $\preceq_M$-separation of $B_{\mathrm{br}}$ beyond $K(5) \cup \mathcal{C}$ (Section~\ref{sec:disjoint-covering}).} Theorem~\ref{thm:disjoint-covering} refutes Eto's second~\cite[\S9.1]{EtoModular} obstruction for all pairwise-disjoint internal nodes (including every five-leg laminar family: $B_{\mathrm{br}}$, $B_X$, and $B_{\mathrm{ch}}$): passing to an integral concise demand representative $a' \cong_\Q a$ via~\cite[Lemma~3.9(ii)]{EtoModular} sets $d_v(a') = R_v(a)$ on every leg, preventing non-local projectors $\Pi_\ell$ on $S_\ell$ from raising leaf ranks above $R_v(a)^n$, while double-annihilator duality splits the remainder cleanly across all $L$ disjoint internal nodes. Because graph tensors (products of wires and unit tensors) satisfy $F^\theta(H) = w_\theta(H)$ for every laminar family, Corollary~\ref{cor:graph-tensor-modularity} establishes $\preceq_M$-monotonicity of $F^\theta$ on all graph-tensor direct sums on $B_{\mathrm{br}}$. Theorem~\ref{thm:bbr-separation} then proves that the uniform shadow on $B_{\mathrm{br}}$ has sharp $\ell_\infty$ distance $\frac{1}{10}$ from all $561$ one-internal-cut families in $\mathcal{C}$ and certified rational Cauchy--Schwarz distance $> \frac{1}{320}$ from all five-point Euclidean metrics, yielding an explicit integral five-tensor pair $(S, T)$ ($m = 2^{25}$) with $S \not\preceq_M T$ undetected by any point of $K(5) \cup \{\mathrm{res}\, F^\eta : \mathrm{supp}(\eta) \in \mathcal{C}\}$.
+  \item \textbf{Scope boundaries and open problems on non-tight two-cut modularity (Section~\ref{sec:scope}).} Sections~\ref{sec:prelim}--\ref{sec:disjoint-covering} are completely hand-checkable, backed by $19$ zero-\texttt{sorry}, zero-\nolinkurl{native_decide} Lean~4.37.1 theorems and a pure-stdlib zero-float Python verifier with $10$ negative-control mutants (Section~\ref{sec:repro}). Section~\ref{sec:scope} records the Vrana--Zuiddam one-step conditioning identity $F^\theta(a) = g_1(a)^{1-\theta_C} R_C(a)^{\theta_C}$ on $I_5$, exact marginal spectra and $d = 3$ cyclic analogues of~\cite[Proposition~9.1]{EtoModular}, an exact $2 \times 2 \times 3 \times 3$ concise witness showing why nested internal cuts ($k \ge 6$) break naive projector splitting, and the precise open boundary for full modularity of $F^\theta$ on $B_{\mathrm{br}}$.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Summary of proved results, Lean~4 formalizations, and scope boundaries.}
+\label{tab:summary}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.44\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}@{}}
+\toprule
+Target / Family & Main Mathematical Result & Verification Status \\
+\midrule
+$B_4^{\max}$, all $\theta \in \R_{>0}^5$ (\cite[\S9.3]{EtoModular}, Thms.~\ref{thm:kleg-dichotomy}, \ref{thm:all-weight-separation}) & $\rho_\infty(\theta) > 0$ for all positive real weights; exact factored $\det G_D(\alpha_\theta)$; $B$-shifted integer-rounded gadget ($B = 2$) gives integral $S_\theta \not\preceq_M T_\theta$ for rational and irrational $\theta$ & Hand proof + Lean~4 (Radon, tours, gadget) + zero-float verifier \\\addlinespace[3pt]
+General $k \ge 4$ laminar $(B, \theta)$ (Thms.~\ref{thm:two-tour-cancellation}, \ref{thm:kleg-dichotomy}) & Exact dichotomy: $\rho_\infty(\theta) > 0 \iff T_B$ is neither a star nor a path; $2$-tour DFS reversal isolates $4$-leaf quartet; paths embed onto $[0,1]$ ($V_1 = 1$) & Hand proof + Lean~4 ($1\mathrm{D}$ path, $2$-tour cancel) + $k = 4, 5$ exact census \\\addlinespace[3pt]
+Disjoint internal cuts, $w_\theta$-tight demand (Thm.~\ref{thm:disjoint-covering}) & Concise integral reduction $d_v(a') = R_v(a)$ + double-annihilator projectors prove arithmetic covering for all $k \le 5$ families (refuting~\cite[\S9.1]{EtoModular} Obstruction~2) & Hand proof + exact $\Q$ RREF verifier + non-concise witness \\\addlinespace[3pt]
+Five-leg $B_{\mathrm{br}}$, $\theta = (\frac15)^5$ (Cor.~\ref{cor:graph-tensor-modularity}, Thm.~\ref{thm:bbr-separation}) & Sharp distance $\frac{1}{10}$ from all $561$ families in $\mathcal{C}$ and $> \frac{1}{320}$ from Euclidean cone; integral pair ($m = 2^{25}$) with $S \not\preceq_M T$ undetected by $K(5) \cup \mathcal{C}$ & Hand proof + Lean~4 ($\frac{1}{10}$, $\frac{1}{320}$, $m = 2^{25}$) + exhaustive $\mathcal{C}$ audit \\\addlinespace[3pt]
+Non-tight $B_{\mathrm{br}}$ \& nested $k \ge 6$ cuts (\S\ref{sec:scope}) & $F^\theta(a) = g_1(a)^{1-\theta_C}R_C(a)^{\theta_C}$ on $I_5$; nested $2 \times 2 \times 3 \times 3$ concise rank-blowup witness; full modularity on non-tight $5$-tensors remains open & Open boundary + exact $\Q$ nested witness \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Preliminaries: Laminar Trees, Wire Shadows, and Intrinsic Volume \texorpdfstring{$V_1$}{V1}}
+\label{sec:prelim}
+
+We follow the definitions and notation of Eto~\cite[\S\S2--6, 8]{EtoModular}. Let $V$ be a finite set with $|V| = k \ge 2$ and $E(V) := \binom{V}{2}$ be the set of unordered pairs of distinct legs, writing $uv$ for $\{u, v\} \in E(V)$. For a field $\mathbb{F} \in \{\Q, \C\}$, a $V$-tensor $t \in \bigotimes_{v \in V} \mathbb{F}^{X_v}$ has leg alphabets $X_v$ of sizes $d_v(t) := |X_v|$; $t$ is \emph{integral} if all entries lie in $\Z$, and \emph{concise} if its single-leg support $\mathrm{supp}_{\{v\}}(t)$ (the column space of its $\{v\}|(V \setminus \{v\})$ flattening) has dimension $R_v(t) = d_v(t)$ for every $v \in V$. Restriction $s \le_{\mathbb{F}} t$ (resp.\ $s \le_\Z t$) means $s = (\bigotimes_{v \in V} A_v) t$ for matrices $A_v$ over $\mathbb{F}$ (resp.\ over $\Z$), and $s \cong_{\mathbb{F}} t$ denotes $s \le_{\mathbb{F}} t \le_{\mathbb{F}} s$. By~\cite[Lemma~3.4]{EtoModular}, restricting any $\varphi \in \Delta_\C(V)$ to rational tensors defines $\mathrm{res}\, \varphi \in \Delta_\Q(V)$.
+
+For a pair $e = uv \in E(V)$ and integer $m \ge 1$, the \emph{wire} $\langle m \rangle_e$ has alphabets $[m]$ on $u$ and $v$, alphabets $[1]$ on $V \setminus \{u, v\}$, and entries $\delta_{x_u, x_v}$. A map $f$ on rational $V$-tensors has \emph{shadow} $\alpha_f \in \R^{E(V)}$ if $f(\langle m \rangle_e) = m^{\alpha_f(e)}$ for every $e \in E(V)$ and $m \ge 1$~\cite[Definition~8.1]{EtoModular}. Every spectral point $f$ with a shadow satisfies $\alpha_f \in [0, 1]^{E(V)}$ since $\langle 1 \rangle \le_\Z \langle m \rangle_e \le_\Z \langle m \rangle$.
+
+Two cuts $b = \{X_1, X_2\}$ and $b' = \{Y_1, Y_2\}$ in $\mathrm{bipart}(V)$ \emph{cross} if all four intersections $X_i \cap Y_j$ are nonempty; a nonempty family $B \subseteq \mathrm{bipart}(V)$ is \emph{laminar} if no two cuts in $B$ cross. Fixing a reference leg $r \in V$ and letting $S_b \subsetneq V \setminus \{r\}$ denote the side of $b$ not containing $r$, laminarity means that $\{S_b : b \in B\}$ is pairwise nested or disjoint~\cite[Lemma~5.2(i)]{EtoModular}. Inclusion orders $\{S_b : b \in B\} \cup \{V\}$ into a rooted tree with root $V$, whose underlying unrooted graph $T_B$ has $|B| + 1$ vertices and edge set naturally bijective with $B$. Each vertex $X$ of $T_B$ carries the leg label $L(X) := X \setminus \bigcup \{X' : X' \text{ a child of } X\}$; by~\cite[Lemma~6.6]{EtoModular}:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item the nonempty vertex labels $L(X)$ are precisely the parts of the coarsest common refinement $p(B) \in \mathrm{part}(V)$, and \emph{every vertex of $T_B$ of degree at most~$2$ has $L(X) \ne \varnothing$};
+  \item a cut $b \in B$ is an internal cut of $B$ (neither side is a single part of $p(B)$) if and only if neither endpoint of the edge $b$ in $T_B$ is a leaf (degree~$1$).
+\end{enumerate}
+For $\theta \in \mathcal{P}(B)$, dropping zero-weight cuts does not alter $F^\theta$~\cite[Corollary~7.11]{EtoModular}, so we may pass to $\mathrm{supp}(\theta) = \{b \in B : \theta(b) > 0\}$. By~\cite[Example~4.11]{EtoModular}, $\mathrm{res}\, F^\theta$ has shadow
+\begin{equation}\label{eq:tree-shadow}
+  \alpha_\theta(uv) \;=\; \sum_{\substack{b \in B \\ b \text{ separates } u, v}} \theta(b) \;=\; d_{T_B}(x_u, x_v),
+\end{equation}
+the geodesic distance in the edge-weighted tree $(T_B, \theta)$ (total edge weight $\sum_{b \in B} \theta(b) = 1$) between the vertices $x_u, x_v \in V(T_B)$ carrying $u$ and $v$.
+
+On $V$ ($|V| = k \ge 4$), every $f \in K(V)$ has a shadow $\alpha_f \in [0, 1]^{E(V)}$~\cite[Definition~8.2]{EtoModular}:
+\begin{itemize}[leftmargin=*]
+  \item for $f = R_b \in \textup{(K1)}$, $\alpha_f(uv) = \delta_b(uv) \in \{0, 1\}$;
+  \item for $f = \mathrm{res}\, F^\eta \circ \mathrm{merge}_\pi \in \textup{(K2)} \cup \textup{(K3)}$ ($\pi \in \mathrm{part}(V)$, $|\pi| \ge 2$, $\eta \in \mathcal{P}(\pi)$), $\alpha_f(uv) = 0$ if $[u]_\pi = [v]_\pi$ and $\alpha_f(uv) = \eta_{[u]_\pi} + \eta_{[v]_\pi}$ otherwise;
+  \item for $f = R_y \circ \mathrm{merge}_\pi \in \textup{(K4)} \cup \textup{(K5)}$ (note $R_y \circ \mathrm{merge}_\pi = R_{y \circ [\cdot]_\pi}$ is already a non-constant placement $\tilde{y} : V \to \R^d$ assigning identical coordinates to merged legs), the flat diagonal law~\cite[Theorem~4.2]{OpenAIATG}, \cite[Theorem~3.4]{EtoIntegers} gives $\alpha_f(uv) = \|\tilde{y}_u - \tilde{y}_v\|_2 / V_1(\mathrm{conv}(\tilde{y}(V)))$, where $V_1$ is the first intrinsic volume~\cite[(4.23)]{Schneider2014}.
+\end{itemize}
+By $1$-homogeneity and ambient-dimension invariance of $V_1$, rescaling $\tilde{y} \leftarrow \tilde{y} / V_1(\mathrm{conv}(\tilde{y}(V)))$ embeds $\tilde{y}(V)$ into $\R^{k-1}$ and identifies the shadows of \textup{(K4)}, \textup{(K5)}, and \textup{(K1)} with
+\begin{equation}\label{eq:s-flat}
+  \mathcal{S}_{\mathrm{flat}}(V) \;:=\; \Bigl\{\alpha \in \R_{\ge 0}^{E(V)} \;\Big|\; \exists\, y : V \to \R^{k-1} \text{ with } \alpha(uv) = \|y_u - y_v\|_2 \text{ and } V_1\bigl(\mathrm{conv}(y(V))\bigr) = 1\Bigr\}.
+\end{equation}
+
+To guarantee that our integral-geometric lower bounds use the exact normalization of $V_1$ in~\cite[Lemma~8.4]{EtoModular}, we record an elementary spherical proof of its directional-width representation. For any compact nonempty $K \subset \R^d$ ($d \ge 1$) and $u \in \R^d$, write $h_K(u) := \max_{x \in K} \langle x, u \rangle$ and $\mathrm{width}_u(K) := h_K(u) + h_K(-u) = \max_{x \in K} \langle x, u \rangle - \min_{x \in K} \langle x, u \rangle$.
+
+\begin{proposition}[Equivalence of dihedral and directional-width normalizations of $V_1$, cf.~\cite{Schneider2014}]\label{prop:v1-green}
+Let $\sigma$ denote the normalized rotation-invariant probability measure on $\Sph^{d-1}$ ($d \ge 1$) and put $c_d := (\int_{\Sph^{d-1}} |u_1|\,d\sigma(u))^{-1}$ (so $c_1 = 1$, $c_2 = \frac{\pi}{2}$, $c_3 = 2$). For every compact convex polytope $P = \mathrm{conv}\{y_1, \dots, y_k\} \subset \R^d$:
+\begin{equation}\label{eq:v1-width}
+  V_1(P) \;=\; c_d \int_{\Sph^{d-1}} \mathrm{width}_u(P)\,d\sigma(u) \;=\; \sqrt{\frac{\pi}{2}}\,\mathbb{E}_{g \sim \mathcal{N}(0, I_d)}\bigl[\mathrm{width}_g(P)\bigr].
+\end{equation}
+In particular, on a line segment $[p, q]$ this equals $\|p - q\|_2$; on a planar convex polygon ($d = 2$) it equals half the perimeter; and on a three-dimensional convex polytope $P \subset \R^3$ with edge lengths $\ell_e$ and interior dihedral angles $\vartheta_e$ it equals $\frac{1}{2\pi}\sum_e \ell_e(\pi - \vartheta_e)$.
+\end{proposition}
+
+\begin{proof}
+For $g \sim \mathcal{N}(0, I_d)$, polar decomposition $g = \|g\|_2 u$ with $\|g\|_2$ independent of $u \sim \sigma$ gives $\mathbb{E}[\mathrm{width}_g(P)] = \mathbb{E}[\|g\|_2] \int_{\Sph^{d-1}} \mathrm{width}_u(P)\,d\sigma(u)$; evaluating both expressions on the unit segment $[0, e_1]$ (where $\langle e_1, g \rangle \sim \mathcal{N}(0, 1)$ has $\mathbb{E}[|\langle e_1, g \rangle|] = \sqrt{2/\pi}$) proves the second equality in~\eqref{eq:v1-width} and ambient-dimension independence of~\eqref{eq:v1-width} (orthogonal projection of $g \sim \mathcal{N}(0, I_d)$ onto $\mathrm{span}(P - y_1)$ preserves standard Gaussianity). On a planar polygon $P \subset \R^2$ with boundary edges $e_1, \dots, e_m$, every $u \in \Sph^1$ satisfies $\sum_{j=1}^m |\langle e_j, u \rangle| = 2\,\mathrm{width}_u(P)$, and integrating against $c_2\,d\sigma(u)$ gives $\frac12 \sum_{j=1}^m \|e_j\|_2$.
+
+For a $3\mathrm{D}$ convex polytope $P \subset \R^3$, partition $\Sph^2 = \bigcup_v N_v$ into the closed outer normal spherical polygons $N_v$ of the vertices $y_v$ of $P$, on which $h_P(u) = \langle y_v, u \rangle$. Since the spherical Laplacian satisfies $\Delta_{\Sph^2} \langle y_v, u \rangle = -2\langle y_v, u \rangle$, the divergence theorem on $N_v \subset \Sph^2$ gives
+\[
+  \int_{N_v} \langle y_v, u \rangle\,dA(u) \;=\; -\frac12 \int_{\partial N_v} \langle y_v, \nu_v(u) \rangle\,ds(u),
+\]
+where $\nu_v$ is the outward unit conormal to $\partial N_v$ in $T\Sph^2$. Each shared boundary arc $\gamma_e = N_i \cap N_j$ corresponds to an edge $e = [y_i, y_j]$ of length $\ell_e = \|y_j - y_i\|_2$: $\gamma_e$ is the great-circle arc between the outer normals of the two faces meeting at $e$ (hence of geodesic length $\pi - \vartheta_e$) in the plane orthogonal to $y_j - y_i$, so $\nu_i = (y_j - y_i)/\ell_e = -\nu_j$ is constant along $\gamma_e$. Summing over all vertices pairs $N_i$ and $N_j$ across each edge $e$ to contribute $\frac12 \langle y_j - y_i, (y_j - y_i)/\ell_e \rangle (\pi - \vartheta_e) = \frac12 \ell_e(\pi - \vartheta_e)$. Since $c_3 = 2$, $\mathrm{Area}(\Sph^2) = 4\pi$, and $\int_{\Sph^2} \mathrm{width}_u(P)\,d\sigma = 2\int_{\Sph^2} h_P(u)\,d\sigma$, we obtain $2\int_{\Sph^2} \mathrm{width}_u(P)\,d\sigma(u) = \frac{4}{4\pi}\sum_e \frac12 \ell_e(\pi - \vartheta_e) = \frac{1}{2\pi}\sum_e \ell_e(\pi - \vartheta_e)$.
+\end{proof}
+
+\begin{lemma}[Compactness of the comparison shadow set]\label{lem:compactness}
+For every finite leg set $V$ ($|V| = k \ge 2$), $\mathcal{S}_K(V) := \{\alpha_f : f \in K(V)\} \subseteq [0, 1]^{E(V)}$ is compact.
+\end{lemma}
+
+\begin{proof}
+The shadows of \textup{(K2)} and \textup{(K3)} form a finite union over $\pi \in \mathrm{part}(V)$ ($|\pi| \ge 2$) of continuous affine images of the compact simplices $\mathcal{P}(\pi)$, while \textup{(K1)} lies in $\mathcal{S}_{\mathrm{flat}}(V)$. For $\alpha \in \mathcal{S}_{\mathrm{flat}}(V)$, monotonicity of $V_1$ gives $\alpha(uv) = V_1([y_u, y_v]) \le V_1(\mathrm{conv}(y(V))) = 1$, so $\mathcal{S}_{\mathrm{flat}}(V) \subseteq [0, 1]^{E(V)}$ is bounded. By Schoenberg's theorem~\cite[Theorem~1]{Schoenberg1935}, $\alpha \in [0, 1]^{E(V)}$ is Euclidean if and only if the $(k-1) \times (k-1)$ Gram matrix $G_{r}(\alpha)_{u,v} := \frac12(\alpha(ru)^2 + \alpha(rv)^2 - \alpha(uv)^2)$ ($u, v \in V \setminus \{r\}$) is positive semidefinite, a closed condition. On the closed cone of Euclidean distance vectors, choosing continuously varying Gram square-root placements $y(\alpha) : V \to \R^{k-1}$ with $y_r(\alpha) = 0$ (or passing to convergent subsequences $y^{(n)}$ in the compact ball $(\overline{B}_{\R^{k-1}}(0, 1))^V$, on which $|\mathrm{width}_u(\mathrm{conv}(y^{(n)}(V))) - \mathrm{width}_u(\mathrm{conv}(y(V)))| \le 2\max_{v \in V}\|y_v^{(n)} - y_v\|_2$) shows via~\eqref{eq:v1-width} that $\mathcal{S}_{\mathrm{flat}}(V)$ is closed, hence compact.
+\end{proof}
+
+\section{Two-Tour Quartet Cancellation and the Complete \texorpdfstring{$k$}{k}-Leg Wire-Shadow Dichotomy}
+\label{sec:dichotomy}
+
+\begin{remark}[Why naive four-leaf marginalization fails for $k \ge 5$]\label{rem:naive-quartet-fails}
+Before proving the general $k$-leg theorem, note a tempting trap: if $T$ is a tree metric on $k \ge 5$ legs of total edge weight~$1$ with an internal edge separating $\{a_1, a_2\}$ from $\{b_1, b_2\}$, one might try to restrict a putative Euclidean realization $y : V \to \R^d$ ($V_1(\mathrm{conv}(y(V))) = 1$) to the four-leaf quartet $Q = \{a_1, a_2, b_1, b_2\}$. However, the induced subtree $T|_Q$ omits all pendant branches outside $Q$ and thus has total weight $W(Q) < 1$. Knowing $V_1(\mathrm{conv}(y(Q))) < W(Q) < 1$ from the four-leg theorem is completely compatible with $V_1(\mathrm{conv}(y(Q))) \le V_1(\mathrm{conv}(y(V))) = 1$ (indeed, five collinear points $y = (0, \frac15, \frac25, \frac35, 1) \subset \R^1$ satisfy $V_1(\mathrm{conv}(y|_Q)) = \frac35 < \frac45 < 1$ and $V_1(\mathrm{conv}(y)) = 1$). One must instead work with global tours visiting all $k$ legs simultaneously.
+\end{remark}
+
+\begin{theorem}[Pointwise tour inequality and two-tour boundary-quartet cancellation]\label{thm:two-tour-cancellation}
+Let $y : V \to \R^d$ ($|V| = k \ge 4$, $d \ge 1$) and let $\Pi = (v_1, \dots, v_k)$ ($v_{k+1} := v_1$) be any closed cyclic tour visiting all $k$ elements of $V$, with Euclidean length $\mathrm{length}_y(\Pi) := \sum_{j=1}^k \|y_{v_{j+1}} - y_{v_j}\|_2$.
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \emph{Pointwise $1\mathrm{D}$ width lower bound.} For every $u \in \R^d$,
+  \begin{equation}\label{eq:delta-pi}
+    \Delta_\Pi(u) \;:=\; \sum_{j=1}^k \bigl|\langle y_{v_{j+1}} - y_{v_j}, u \rangle\bigr| - 2\,\mathrm{width}_u\bigl(\mathrm{conv}(y(V))\bigr) \;\ge\; 0,
+  \end{equation}
+  and $\mathrm{length}_y(\Pi) - 2 V_1(\mathrm{conv}(y(V))) = c_d \int_{\Sph^{d-1}} \Delta_\Pi(u)\,d\sigma(u) \ge 0$, with equality $\mathrm{length}_y(\Pi) = 2 V_1(\mathrm{conv}(y(V)))$ if and only if $\Delta_\Pi(u) = 0$ for every $u \in \R^d$.
+  \item \emph{Two-tour subtraction cancellation.} Partition $V = L \sqcup R$ into ordered lists $L = (\ell_1, \dots, \ell_p)$ ($p \ge 2$) and $R = (r_1, \dots, r_q)$ ($q \ge 2$), and define the two tours
+  \[
+    \Pi_1 \;:=\; (\ell_1, \dots, \ell_p, r_1, r_2, \dots, r_q),
+    \qquad
+    \Pi_2 \;:=\; (\ell_1, \dots, \ell_p, r_q, r_{q-1}, \dots, r_1).
+  \]
+  If $\mathrm{length}_y(\Pi_1) = \mathrm{length}_y(\Pi_2) = 2 V_1(\mathrm{conv}(y(V)))$, then setting $(A, B, C, D) := (\ell_1, \ell_p, r_q, r_1)$ yields for every $u \in \R^d$:
+  \begin{equation}\label{eq:quartet-proj-eq}
+    \bigl|\langle y_A - y_C, u \rangle\bigr| + \bigl|\langle y_B - y_D, u \rangle\bigr|
+    \;=\; \bigl|\langle y_A - y_D, u \rangle\bigr| + \bigl|\langle y_B - y_C, u \rangle\bigr|,
+  \end{equation}
+  and consequently the closed Euclidean line segments intersect across both diagonals:
+  \begin{equation}\label{eq:two-diagonals-cross}
+    [y_A, y_C] \cap [y_B, y_D] \;\ne\; \varnothing
+    \qquad\text{and}\qquad
+    [y_A, y_D] \cap [y_B, y_C] \;\ne\; \varnothing.
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(i), fix $u \in \R^d$ and choose $j_{\min}, j_{\max} \in \{1, \dots, k\}$ minimizing and maximizing $t_j := \langle y_{v_j}, u \rangle$, so $\mathrm{width}_u(\mathrm{conv}(y(V))) = t_{j_{\max}} - t_{j_{\min}}$. The cycle $\Pi$ splits into two edge-disjoint directed paths between $v_{j_{\min}}$ and $v_{j_{\max}}$; summing $|t_{j+1} - t_j|$ along each path bounds each sum below by $t_{j_{\max}} - t_{j_{\min}}$ via the $1\mathrm{D}$ triangle inequality, proving $\Delta_\Pi(u) \ge 0$ (formalized as \nolinkurl{closed_k_tour_ge_two_width}). Integrating~\eqref{eq:delta-pi} against $c_d\,d\sigma(u)$ and applying Proposition~\ref{prop:v1-green} (on each segment $[y_{v_j}, y_{v_{j+1}}]$ and on $\mathrm{conv}(y(V))$) gives $\mathrm{length}_y(\Pi) - 2 V_1(\mathrm{conv}(y(V))) = c_d \int_{\Sph^{d-1}} \Delta_\Pi(u)\,d\sigma(u) \ge 0$. Because $\Delta_\Pi$ is continuous and nonnegative on $\Sph^{d-1}$ and positively $1$-homogeneous on $\R^d$, the integral vanishes if and only if $\Delta_\Pi(u) = 0$ for all $u \in \R^d$.
+
+For~(ii), $\mathrm{length}_y(\Pi_1) = \mathrm{length}_y(\Pi_2) = 2 V_1(\mathrm{conv}(y(V)))$ implies $\Delta_{\Pi_1}(u) = 0$ and $\Delta_{\Pi_2}(u) = 0$ for all $u \in \R^d$. Because $|{-}x| = |x|$, reversing $(r_1, \dots, r_q)$ preserves $\sum_{j=1}^{q-1} |\langle y_{r_{j+1}} - y_{r_j}, u \rangle|$; thus $\Delta_{\Pi_1}(u) - \Delta_{\Pi_2}(u) = 0$ cancels all $p - 1$ edges inside $L$, all $q - 1$ edges inside $R$, and $-2\,\mathrm{width}_u(\mathrm{conv}(y(V)))$, leaving~\eqref{eq:quartet-proj-eq} on $(A, B, C, D) = (\ell_1, \ell_p, r_q, r_1)$ (formalized as \nolinkurl{two_tour_subtraction_cancellation} and \nolinkurl{two_tour_eq_reduces_to_boundary_quartet}).
+
+Finally, for any four real numbers $a, b, c, d \in \R$, suppose $\max(a, c) < \min(b, d)$. Putting $a' = \min(a,c) \le c' = \max(a,c) < b' = \min(b,d) \le d' = \max(b,d)$, we have $|a - c| + |b - d| = (c' - a') + (d' - b')$ whereas $a, c < b, d$ gives $|a - d| + |b - c| = (d - a) + (b - c) = (b' + d') - (a' + c')$, whence
+\[
+  \bigl(|a - d| + |b - c|\bigr) - \bigl(|a - c| + |b - d|\bigr) \;=\; 2(b' - c') \;>\; 0
+\]
+(formalized as \nolinkurl{quartet_two_tour_exact_excess}). Symmetrically, $\max(b, d) < \min(a, c)$ gives $2(\min(a,c) - \max(b,d)) > 0$. Thus~\eqref{eq:quartet-proj-eq} forbids any linear functional $\langle \cdot, u \rangle$ from strictly separating $\{y_A, y_C\}$ and $\{y_B, y_D\}$; by the separating hyperplane theorem for the compact convex segments $[y_A, y_C]$ and $[y_B, y_D]$ in $\R^d$, $[y_A, y_C] \cap [y_B, y_D] \ne \varnothing$. Exchanging $C \leftrightarrow D$ in~\eqref{eq:quartet-proj-eq} yields $[y_A, y_D] \cap [y_B, y_C] \ne \varnothing$.
+\end{proof}
+
+\begin{lemma}[Division-free Radon two-crossing-diagonals obstruction]\label{lem:radon-crossing}
+Let $(V_{\mathrm{vec}}, \|\cdot\|)$ be any vector space with a positively homogeneous seminorm over a linearly ordered field (in particular $(\R^d, \|\cdot\|_2)$), and let $y_A, y_B, y_C, y_D \in V_{\mathrm{vec}}$ satisfy strict triangle inequalities $\|y_i - y_k\| < \|y_i - y_j\| + \|y_j - y_k\|$ on every three-point subset $\{i, j, k\} \subset \{A, B, C, D\}$. Then $[y_A, y_C] \cap [y_B, y_D] \ne \varnothing$ and $[y_A, y_D] \cap [y_B, y_C] \ne \varnothing$ cannot both hold.
+\end{lemma}
+
+\begin{proof}
+Suppose $\lambda y_A + (1 - \lambda) y_C = \mu y_B + (1 - \mu) y_D$ and $\lambda' y_A + (1 - \lambda') y_D = \mu' y_B + (1 - \mu') y_C$ with $\lambda, \mu, \lambda', \mu' \in [0, 1]$. If any point $y_P$ lies on a segment $[y_Q, y_S]$, say $y_P = t y_Q + (1 - t) y_S$ with $t \in [0, 1]$, then $y_P - y_S = t(y_Q - y_S)$ and $y_Q - y_P = (1 - t)(y_Q - y_S)$, so positive homogeneity gives $\|y_Q - y_P\| + \|y_P - y_S\| = ((1 - t) + t)\|y_Q - y_S\| = \|y_Q - y_S\|$, contradicting strict triangle inequality on $\{P, Q, S\}$. This rules out all eight boundary endpoints $\lambda, \mu, \lambda', \mu' \in \{0, 1\}$, forcing $\lambda, \mu, \lambda', \mu' \in (0, 1)$.
+
+Put $u := y_A - y_C$, $v := y_B - y_C$, $w := y_D - y_C$, $c_1 := 1 - \lambda' > 0$, and $c_2 := 1 - \mu > 0$. Subtracting $y_C$ from both intersection equations gives $\lambda u = \mu v + c_2 w$ and $\lambda' u + c_1 w = \mu' v$. Eliminating $c_1 c_2 w$ yields
+\[
+  w_A u \;=\; b_{\mathrm{pos}} v,
+  \qquad
+  w_A := c_1 \lambda + c_2 \lambda' > 0,
+  \quad
+  b_{\mathrm{pos}} := c_1 \mu + c_2 \mu' > 0,
+\]
+so $w_A \|u\| = b_{\mathrm{pos}} \|v\|$. If $w_A \le b_{\mathrm{pos}}$, then $w_A(y_A - y_B) = w_A(u - v) = (b_{\mathrm{pos}} - w_A)v$ gives $w_A(\|y_A - y_B\| + \|v\|) = b_{\mathrm{pos}}\|v\| = w_A\|u\|$, contradicting $\|u\| < \|y_A - y_B\| + \|v\|$; if $b_{\mathrm{pos}} \le w_A$, then $w_A(y_B - y_A) = (w_A - b_{\mathrm{pos}})v$ gives $w_A(\|y_B - y_A\| + \|u\|) = w_A\|v\|$, contradicting $\|v\| < \|y_B - y_A\| + \|u\|$. (Formalized completely without axioms in Lean~4 as \nolinkurl{radon_two_crossing_diagonals_impossible}; see also \nolinkurl{affine_rank_one_radon_sign_obstruction} for the rank-$\le 1$ affine-dependence formulation.)
+\end{proof}
+
+\begin{theorem}[Complete $k$-leg laminar wire-shadow dichotomy]\label{thm:kleg-dichotomy}
+Let $|V| = k \ge 4$, let $B \subseteq \mathrm{bipart}(V)$ be a nonempty laminar family, let $\theta \in \mathcal{P}(B)$ have $\mathrm{supp}(\theta) = B$, and let $T_B$ be the unrooted tree of $B$. Then:
+\begin{equation}\label{eq:iff-dichotomy}
+  \rho_\infty(\theta) \;:=\; \inf_{f \in K(V)} \|\alpha_f - \alpha_\theta\|_\infty > 0
+  \quad \Longleftrightarrow \quad
+  T_B \text{ is neither a star nor a path.}
+\end{equation}
+Equivalently, $\rho_\infty(\theta) > 0$ holds if and only if $B$ has at least one internal cut and $T_B$ has maximum vertex degree at least~$3$.
+\end{theorem}
+
+\begin{proof}
+By Lemma~\ref{lem:compactness}, $\rho_\infty(\theta) > 0$ is equivalent to $\alpha_\theta \notin \mathcal{S}_K(V)$.
+
+\emph{($\Rightarrow$) Stars and paths belong to $\mathcal{S}_K(V)$.} By~\cite[Lemma~6.6(ii)]{EtoModular}, $B$ has no internal cut if and only if every edge of $T_B$ meets a leaf, i.e., $T_B$ is a star ($K_2$ or $K_{1,m}$); in that case $\mathrm{res}\, F^\theta \in \textup{(K1)} \cup \textup{(K2)} \cup \textup{(K3)} \subseteq K(V)$ by~\cite[Proposition~7.13]{EtoModular}, so $\alpha_\theta \in \mathcal{S}_K(V)$. Next suppose $T_B$ is a path $x_0 \stackrel{\theta_1}{-} x_1 \stackrel{\theta_2}{-} \dots \stackrel{\theta_m}{-} x_m$ ($\max \deg(T_B) \le 2$, $m = |B| \ge 1$). Place every leg $v \in L(x_j)$ at $y_v := \sum_{i=1}^j \theta_i \in [0, 1] \subset \R^1$. For all $u, v \in V$, $|y_u - y_v| = d_{T_B}(x_u, x_v) = \alpha_\theta(uv)$. Because the endpoints $x_0$ and $x_m$ have degree~$1 \le 2$, both $L(x_0)$ and $L(x_m)$ are nonempty by~\cite[Lemma~6.6(i)]{EtoModular}; hence $\min_{v \in V} y_v = 0$, $\max_{v \in V} y_v = \sum_{i=1}^m \theta_i = 1$, and $\mathrm{conv}(y(V)) = [0, 1]$ has $V_1([0, 1]) = 1$ (Proposition~\ref{prop:v1-green}; formalized as \nolinkurl{path_tree_isometric_1d_embedding}). Thus $\alpha_\theta \in \mathcal{S}_{\mathrm{flat}}(V) \subseteq \mathcal{S}_K(V)$.
+
+\emph{($\Leftarrow$) Branched trees with an internal cut avoid $\mathcal{S}_K(V)$.} Suppose $T_B$ is neither a star nor a path. Removing all leaves from $T_B$ leaves the connected subtree $T_{\mathrm{int}}$ of vertices of degree~$\ge 2$; since $T_B$ is not a star, $|E(T_{\mathrm{int}})| \ge 1$, and since $T_B$ is not a path, some $u_L \in V(T_{\mathrm{int}})$ satisfies $\deg_{T_B}(u_L) \ge 3$. Choose an edge $e_0 = (u_L, u_R) \in E(T_{\mathrm{int}})$ incident to $u_L$ ($\deg_{T_B}(u_R) \ge 2$, weight $w_{e_0} = \theta(e_0) > 0$), splitting $T_B \setminus \{e_0\}$ into $T_L \ni u_L$ and $T_R \ni u_R$ with leg sets $L$ and $R$.
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+  \item \emph{Exclusion of \textup{(K1)}:} Since $\deg_{T_B}(u_L) \ge 3$, $T_B$ has at least three leaves carrying legs $u_1, u_2, u_3$ whose paths to $u_L$ have lengths $\ell_1, \ell_2, \ell_3 > 0$ ($\ell_1 + \ell_2 + \ell_3 \le 1$ when disjoint, or meeting at a branch vertex with positive branch lengths summing to at most~$1$), giving $\alpha_\theta(u_1 u_2) \in (0, 1)$ and $\alpha_\theta \notin \{0, 1\}^{E(V)}$.
+  \item \emph{Exclusion of \textup{(K2)} and \textup{(K3)}:} Because $e_0$ is an internal cut, $L$ meets at least two parts $P_1 \ne P_2 \in p(B)$ (say $a_1 \in P_1, a_2 \in P_2$) and $R$ meets at least two parts $Q_1 \ne Q_2 \in p(B)$ (say $b_1 \in Q_1, b_2 \in Q_2$). For $f = \mathrm{res}\, F^\eta \circ \mathrm{merge}_\pi \in \textup{(K2)} \cup \textup{(K3)}$, either $\pi$ merges two of $\{a_1, a_2, b_1, b_2\}$ (so $\alpha_f(uv) = 0 < \alpha_\theta(uv)$), or they lie in four distinct parts of $\pi$, on which $(\alpha_f(a_1 b_1) + \alpha_f(a_2 b_2)) - (\alpha_f(a_1 a_2) + \alpha_f(b_1 b_2)) = 0$ identically, whereas on $(T_B, \theta)$ the four-point tree inequality across $e_0$ gives $(\alpha_\theta(a_1 b_1) + \alpha_\theta(a_2 b_2)) - (\alpha_\theta(a_1 a_2) + \alpha_\theta(b_1 b_2)) \ge 2\theta(e_0) > 0$. Thus $\alpha_\theta \ne \alpha_f$.
+  \item \emph{Exclusion of $\mathcal{S}_{\mathrm{flat}}(V)$:} Fix planar embeddings of $T_L$ (rooted at $u_L$) and $T_R$ (rooted at $u_R$), and order $L = (\ell_1, \dots, \ell_p)$ and $R = (r_1, \dots, r_q)$ ($p, q \ge 2$) by planar DFS contour traversal, placing any legs carried directly by an internal vertex between its first child subtree and its remaining child subtrees. Walking $u_L \to \ell_1 \to \dots \to \ell_p \to u_L$ (resp.\ $u_R \to r_1 \to \dots \to r_q \to u_R$) traverses every edge of $T_L$ (resp.\ $T_R$) exactly twice, and $d_{T_B}(\ell, r) = d_{T_L}(\ell, u_L) + w_{e_0} + d_{T_R}(u_R, r)$ for all $\ell \in L, r \in R$. Hence both tours $\Pi_1 = (\ell_1, \dots, \ell_p, r_1, \dots, r_q)$ and $\Pi_2 = (\ell_1, \dots, \ell_p, r_q, \dots, r_1)$ satisfy
+  \[
+    \mathrm{length}_{\alpha_\theta}(\Pi_1) \;=\; \mathrm{length}_{\alpha_\theta}(\Pi_2) \;=\; 2 \sum_{e \in E(T_L)} \theta(e) + 2 w_{e_0} + 2 \sum_{e \in E(T_R)} \theta(e) \;=\; 2.
+  \]
+  Because $\deg_{T_B}(u_L) \ge 3$ ($\deg_{T_L}(u_L) \ge 2$), $\ell_1$ is a leaf in the first child branch of $u_L$ and $\ell_p$ is a leaf in the last child branch of $u_L$, so their lowest common ancestor in $T_L$ is $u_L$ with positive branch lengths $\tilde{a} := d_{T_L}(u_L, \ell_1) > 0$ and $\tilde{b} := d_{T_L}(u_L, \ell_p) > 0$. Suppose for contradiction that $y : V \to \R^{k-1}$ realizes $\|y_u - y_v\|_2 = \alpha_\theta(uv)$ with $V_1(\mathrm{conv}(y(V))) = 1$.
+  \begin{itemize}[leftmargin=*]
+    \item \emph{Subcase~1 ($T_R$ contains $\ge 2$ leaves of $T_B$):} Then $r_1$ and $r_q$ are leaves in distinct branches below their lowest common ancestor $w_R$ in $T_R$, giving $\tilde{c} := d_{T_R}(w_R, r_1) > 0$, $\tilde{d} := d_{T_R}(w_R, r_q) > 0$, and bridge weight $\tilde{e} := w_{e_0} + d_{T_R}(u_R, w_R) \ge w_{e_0} > 0$. On $(A, B, C, D) = (\ell_1, \ell_p, r_q, r_1)$, the pairwise distances are $(\tilde{a}+\tilde{b}, \tilde{c}+\tilde{d}, \tilde{a}+\tilde{d}+\tilde{e}, \tilde{a}+\tilde{c}+\tilde{e}, \tilde{b}+\tilde{d}+\tilde{e}, \tilde{b}+\tilde{c}+\tilde{e})$, whose twelve triangle slacks lie in $\{2\tilde{a}, 2\tilde{b}, 2\tilde{c}, 2\tilde{d}, 2(\tilde{a}+\tilde{e}), 2(\tilde{b}+\tilde{e}), 2(\tilde{c}+\tilde{e}), 2(\tilde{d}+\tilde{e})\} \subset \R_{>0}$ (formalized as \nolinkurl{b4max_tours_and_strict_triangles}). Theorem~\ref{thm:two-tour-cancellation}(ii) gives~\eqref{eq:two-diagonals-cross}, contradicting Lemma~\ref{lem:radon-crossing}.
+    \item \emph{Subcase~2 ($T_R$ contains $1$ leaf of $T_B$):} Since $\deg_{T_B}(u_R) \ge 2$ ($\deg_{T_R}(u_R) \ge 1$) and $T_R$ has one leaf $z_s$, $T_R$ is a path $u_R - \dots - z_s$ with $\deg_{T_B}(u_R) = 2$. By~\cite[Lemma~6.6(i)]{EtoModular}, both $u_R$ and $z_s$ carry nonempty leg labels; thus $r_1 \in L(u_R)$ and $r_q \in L(z_s)$ have $\tilde{d} := d_{T_R}(u_R, z_s) > 0$. Then $\|y_{\ell_1} - y_{r_1}\|_2 + \|y_{r_1} - y_{r_q}\|_2 = (\tilde{a} + w_{e_0}) + \tilde{d} = \|y_{\ell_1} - y_{r_q}\|_2$ and $\|y_{\ell_p} - y_{r_1}\|_2 + \|y_{r_1} - y_{r_q}\|_2 = (\tilde{b} + w_{e_0}) + \tilde{d} = \|y_{\ell_p} - y_{r_q}\|_2$, placing $y_{r_1} \ne y_{r_q}$ in the strict interior of both $[y_{\ell_1}, y_{r_q}]$ and $[y_{\ell_p}, y_{r_q}]$. Hence $y_{\ell_1}$ and $y_{\ell_p}$ lie on the same ray from $y_{r_q}$ through $y_{r_1}$, forcing $\|y_{\ell_1} - y_{\ell_p}\|_2 = |(\tilde{a}+w_{e_0}+\tilde{d}) - (\tilde{b}+w_{e_0}+\tilde{d})| = |\tilde{a} - \tilde{b}| < \tilde{a} + \tilde{b} = \alpha_\theta(\ell_1 \ell_p)$, a contradiction ($\alpha_\theta$ is not even Euclidean). \qedhere
+  \end{itemize}
+\end{enumerate}
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Complete dichotomy census of all nonempty laminar families on $k = 4$ and $k = 5$ legs.}
+\label{tab:census}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+\toprule
+Legs $k$ & Total Families & Stars ($0$ internal cuts, $\mathrm{res}\, F^\theta \in K$) & Paths ($\ge 1$ internal cut, $1\mathrm{D}$ flat $\rho_\infty = 0$) & Branched ($\ge 1$ internal cut, $\rho_\infty(\theta) > 0$) \\
+\midrule
+$k = 4$ & $63$ & $36$ & $12$ (\cite[Prop.~6.9]{EtoModular} Type~1, $3$ cuts) & $15$ ($12$ Type~2 + $3$ relabelings of $B_4^{\max}$) \\\addlinespace[3pt]
+$k = 5$ & $831$ & $171$ & $180$ ($120$ with $1$ internal cut; $60$ chains $B_{\mathrm{ch}}$ with $2$) & $480$ ($270$ with $1$ internal cut; $210$ with $2$, incl.\ $B_{\mathrm{br}}, B_X$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On $B_4^{\max}$, we also record the exact threshold separating $3\mathrm{D}$ Euclidean shadows from non-Euclidean shadows:
+
+\begin{proposition}[Factored Schoenberg Gram determinant on $B_4^{\max}$]\label{prop:gram-det}
+For $\theta = (a, b, c, d, e) \in \R_{>0}^5$ on $B_4^{\max}$ with $S := a + b + c + d + e$, the $3 \times 3$ Schoenberg Gram matrix $G_D(\alpha_\theta)$ rooted at $D$ has determinant
+\begin{equation}\label{eq:gram-det}
+  \det G_D(\alpha_\theta) \;=\; 4(abcd)^2 \left[ \frac{4 e S}{abcd} + \left(\frac{1}{a} + \frac{1}{b} + \frac{1}{c} + \frac{1}{d}\right)^2 - 2\left(\frac{1}{a^2} + \frac{1}{b^2} + \frac{1}{c^2} + \frac{1}{d^2}\right) \right].
+\end{equation}
+Because every $1 \times 1$ and $2 \times 2$ principal minor of $G_D(\alpha_\theta)$ is strictly positive by Heron's formula and strict triangle slacks, $\alpha_\theta$ is Euclidean if and only if $\det G_D(\alpha_\theta) \ge 0$ ($3\mathrm{D}$ tetrahedral when $> 0$, planar when $= 0$, and non-Euclidean whenever $< 0$, e.g.\ as $\min(a,b,c,d) \to 0^+$ with the remaining four weights bounded below).
+\end{proposition}
+
+\begin{proof}
+Expanding $\det G_D(\alpha_\theta)$ directly gives a polynomial of degree at most~$2$ in each variable $a, b, c, d, e$, matching~\eqref{eq:gram-det} across all $4^5 = 1{,}024 > 3^5$ rational product-grid points in \nolinkurl{verifiers/verify_laminar_shadows.py}, hence identically in $\Q[a,b,c,d,e]$ by multivariable Lagrange interpolation. Sylvester's criterion together with strict three-point triangle inequalities gives the Euclideanity characterization.
+\end{proof}
+
+\section{All-Weight Modular Separation via the \texorpdfstring{$B$}{B}-Shifted Quadratic Gadget}
+\label{sec:gadget}
+
+For general real positive weights $\theta \in \R_{>0}^{|B|}$ (especially irrational weights, where $F^\theta(\langle m \rangle_e) = m^{\alpha_\theta(e)}$ can be transcendental), Eto's quadratic gadget~\cite[Lemma~8.7]{EtoModular} with unit shift $\langle 1 \rangle$ and rational targets $a_e = F^\theta(\langle m \rangle_e)$ cannot be instantiated directly. Shifting the scalar unit summand to $\langle B \rangle$ allows nearest-integer rounding of $m^{\alpha_\theta(e)}$ uniformly across all real weights:
+
+\begin{lemma}[$B$-shifted integer-rounded quadratic gadget]\label{lem:b-shifted-gadget}
+Let $U_1, \dots, U_r$ be nonzero rational $V$-tensors, $a_1, \dots, a_r \in \N$, and $B \in \N$, and put
+\begin{equation}\label{eq:b-gadget}
+  S \;:=\; \langle B \rangle \oplus \bigoplus_{i=1}^r \langle 2 a_i \rangle \otimes U_i,
+  \qquad
+  T \;:=\; \left\langle \sum_{i=1}^r a_i^2 \right\rangle \oplus \bigoplus_{i=1}^r U_i^{\otimes 2}.
+\end{equation}
+Then every additive, multiplicative map $f$ with $f(\langle n \rangle) = n$ satisfies
+\begin{equation}\label{eq:b-gadget-diff}
+  f(T) - f(S) \;=\; \sum_{i=1}^r \bigl(f(U_i) - a_i\bigr)^2 - B.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Subtract $f(S) = B + \sum_{i=1}^r 2 a_i f(U_i)$ from $f(T) = \sum_{i=1}^r a_i^2 + \sum_{i=1}^r f(U_i)^2$ and complete each square (formalized in Lean~4 as \nolinkurl{b_shifted_quadratic_gadget_identity}).
+\end{proof}
+
+\begin{theorem}[All-weight modular separation on $B_4^{\max}$ and general $\mathcal{C}$-families]\label{thm:all-weight-separation}
+Let $|V| = k \ge 4$, let $B \in \mathcal{C}$ have exactly one internal cut and $\max \deg(T_B) \ge 3$ (in particular $B = B_4^{\max}$ or any of the $12$ four-cut one-internal-cut families on $4$ legs), and let $\theta \in \mathcal{P}(B)$ satisfy $\theta(b) > 0$ for all $b \in B$. Put $E_{\mathrm{pos}} := \{e \in E(V) : \alpha_\theta(e) > 0\}$, $r := |E_{\mathrm{pos}}|$, $B_{\mathrm{shift}} := \lfloor r / 4 \rfloor + 1$ ($B_{\mathrm{shift}} = 2$ when $k = 4$), $\mu_{\min}(\theta) := \min_{e \in E_{\mathrm{pos}}} \alpha_\theta(e) > 0$, and $\rho_\infty(\theta) := \inf_{f \in K(V)} \|\alpha_f - \alpha_\theta\|_\infty > 0$ (Theorem~\ref{thm:kleg-dichotomy}). Choose any integer $m \ge 2$ satisfying
+\begin{equation}\label{eq:m-threshold}
+  m^{\mu_{\min}(\theta)}\bigl(1 - m^{-\rho_\infty(\theta)}\bigr) \;>\; \sqrt{B_{\mathrm{shift}}} + \frac12,
+\end{equation}
+and set $a_e := \lfloor m^{\alpha_\theta(e)} + \frac12 \rfloor \in \N$ for $e \in E_{\mathrm{pos}}$. Then the integral $V$-tensors $(S, T)$ of Lemma~\ref{lem:b-shifted-gadget} with $\{U_i\} = \{\langle m \rangle_e : e \in E_{\mathrm{pos}}\}$ and $B = B_{\mathrm{shift}}$ satisfy
+\[
+  F^\theta(S) \;\ge\; F^\theta(T) + \Bigl(B_{\mathrm{shift}} - \frac{r}{4}\Bigr) \;>\; F^\theta(T)
+  \quad\text{and}\quad
+  f(S) \;<\; f(T) \quad \forall\, f \in K(V).
+\]
+Consequently, $S \not\preceq_M T$ by Eto's modularity theorem~\cite[Corollary~7.11]{EtoModular}, and no point of $K(V)$ detects this non-relation.
+\end{theorem}
+
+\begin{proof}
+Since $|m^{\alpha_\theta(e)} - a_e| \le \frac12$ for each $e \in E_{\mathrm{pos}}$, Lemma~\ref{lem:b-shifted-gadget} gives $F^\theta(T) - F^\theta(S) = \sum_{e \in E_{\mathrm{pos}}}(m^{\alpha_\theta(e)} - a_e)^2 - B_{\mathrm{shift}} \le \frac{r}{4} - B_{\mathrm{shift}} \le -\frac14 < 0$ (at $k = 4$, $r = 6$ and $B_{\mathrm{shift}} = 2$ give $F^\theta(S) - F^\theta(T) \ge \frac12$; formalized as \nolinkurl{b_shifted_half_int_rounding_separates}). Now let $f \in K(V)$. If $\alpha_f(e_0) > 0$ for some $e_0 \notin E_{\mathrm{pos}}$ with $|\alpha_f(e_0) - 0| \ge \rho_\infty(\theta)$, we may instead sum over all $e \in E(V)$ (with $B_{\mathrm{shift}} = \lfloor \binom{k}{2}/4 \rfloor + 1$ and $a_e = 1$ for $\alpha_\theta(e) = 0$, since $m^{\alpha_f(e_0)} - 1 \ge m^{\rho_\infty(\theta)} - 1$); when $p(B)$ is discrete (as on $B_4^{\max}$ and four-leg Type~2), $E_{\mathrm{pos}} = E(V)$ automatically. Choosing $e \in E_{\mathrm{pos}}$ with $|\alpha_f(e) - \alpha_\theta(e)| \ge \rho_\infty(\theta)$ and using $|m^\delta - 1| \ge 1 - m^{-|\delta|}$ gives
+\[
+  \bigl|f(\langle m \rangle_e) - a_e\bigr|
+  \;\ge\; m^{\alpha_\theta(e)}\bigl|m^{\alpha_f(e) - \alpha_\theta(e)} - 1\bigr| - \frac12
+  \;\ge\; m^{\mu_{\min}(\theta)}\bigl(1 - m^{-\rho_\infty(\theta)}\bigr) - \frac12
+  \;>\; \sqrt{B_{\mathrm{shift}}},
+\]
+so $f(T) - f(S) \ge (f(\langle m \rangle_e) - a_e)^2 - B_{\mathrm{shift}} > 0$. Since $B \in \mathcal{C}$, $\mathrm{res}\, F^\theta \in \Delta_M(V)$~\cite[Corollary~7.11]{EtoModular}, so $F^\theta(S) > F^\theta(T)$ implies $S \not\preceq_M T$.
+\end{proof}
+
+\begin{remark}[Certified irrational-weight instance on $B_4^{\max}$]\label{rem:irrational-witness}
+For $\theta_{\mathrm{irr}} = (\frac15 + \frac{\sqrt{2}-1}{100}, \frac15 - \frac{\sqrt{2}-1}{100}, \frac15 + \frac{\sqrt{3}-1}{200}, \frac15 - \frac{\sqrt{3}-1}{200}, \frac15)$, the four cross-wire exponents $\frac35 \pm \frac{\sqrt{2}-1}{100} \pm \frac{\sqrt{3}-1}{200}$ are irrational, so $m^{\alpha_{\theta_{\mathrm{irr}}}(e)}$ is transcendental for every integer $m \ge 2$ by the Gelfond--Schneider theorem. In \nolinkurl{verifiers/verify_laminar_shadows.py}, pure-rational interval bounds on $\sqrt{2}$, $\sqrt{3}$, $\arccos(3/4)$, and~\cite[Lemma~8.5]{EtoModular} certify $\rho_\infty(\theta_{\mathrm{irr}}) > \frac{9}{1000}$, $31^{200} > 2^{973}$, wire dimension $m = 2^{15} = 32{,}768$, and exact rounded target vector $a = (64, 64, 555, 515, 509, 472)$ ($B = 2$) via exact big-integer power inequalities.
+\end{remark}
+
+\section{Disjoint Two-Cut Arithmetic Covering and Separation Beyond \texorpdfstring{$\mathcal{C}$}{C} on \texorpdfstring{$B_{\mathrm{br}}$}{B\_br}}
+\label{sec:disjoint-covering}
+
+We now turn to Eto's~\cite[\S\S9.1--9.2]{EtoModular} two-internal-cut setting. In~\cite[\S9.1]{EtoModular}, Eto noted that in step~(g) of the arithmetic covering lemma~\cite[Theorem~7.6]{EtoModular}, applying a non-local projector $\Pi_0$ on an internal cut $S_0 = \{A, B\}$ to split the remainder $r$ across a second internal cut $S_1 = \{C, D\}$ can raise a single-leg flattening rank $R_A$ from~$1$ up to the ambient leg dimension $d_A^n$, and concluded that the covering proof fails for two internal nodes even when $g(a) = w_\theta(a)$ holds. We prove that an initial integral restriction to a \emph{concise} representative of $a$ equates the ambient leg dimension $d_v(a')$ to $R_v(a)$ on every leg, completely eliminating this rank blowup whenever the internal nodes are pairwise disjoint.
+
+\begin{theorem}[Disjoint-internal-cuts arithmetic covering theorem]\label{thm:disjoint-covering}
+Let $|V| = m \ge 4$, let $I \subseteq V$, let $S_1, \dots, S_L \subset V \setminus \{r\}$ ($L \ge 1$, $|S_\ell| \ge 2$, $|V \setminus S_\ell| \ge 2$ for a fixed reference leg $r \in V$) be \emph{pairwise disjoint} ($S_\ell \cap S_{\ell'} = \varnothing$ for $\ell \ne \ell'$), and let positive weights $\{\theta_i\}_{i \in I}$ and $\{\theta_{S_\ell}\}_{\ell=1}^L$ on $\mathcal{X} := \{\{i\} : i \in I\} \cup \{S_1, \dots, S_L\}$ sum to~$1$. Put $w(t) := \prod_{X \in \mathcal{X}} R_X(t)^{\theta_X}$ ($t \ne 0$), $w(0) := 0$. Let $g \in \Delta_\C(V)$ satisfy $g(s) \le w(s)$ for all complex $V$-tensors $s$, let $a \ne 0$ be an integral $V$-tensor satisfying $g(a) = w(a)$, and let $a_1, \dots, a_q$ ($q \ge 0$) be rational $V$-tensors. If $a \preceq_M a_1 \oplus \dots \oplus a_q$, then
+\begin{equation}\label{eq:disjoint-covering}
+  w(a) \;\le\; \sum_{j=1}^q w(a_j).
+\end{equation}
+In particular, because every internal cut on $k = 5$ legs has a unique two-leg side and two non-crossing two-leg subsets of $[5]$ are necessarily disjoint (fixing the uncovered fifth leg as $r$),~\eqref{eq:disjoint-covering} holds with $g = F^\theta$ for \emph{every} five-leg laminar family $B$ (including $B_{\mathrm{br}}$, $B_X$, and $B_{\mathrm{ch}}$) and every $w_\theta$-tight integral demand $a$ ($F^\theta(a) = w_\theta(a)$).
+\end{theorem}
+
+\begin{proof}
+\emph{Step~1 (Concise integral demand reduction).} For each $v \in V$, put $r_v := R_v(a) = \dim \mathrm{supp}_{\{v\}}(a) \ge 1$ and choose a rational basis matrix $E_v \in \Q^{d_v(a) \times r_v}$ of $\mathrm{supp}_{\{v\}}(a)$, so $a = (\bigotimes_{v \in V} E_v)\tilde{a}$ for a concise rational tensor $\tilde{a} \in \bigotimes_{v \in V} \Q^{r_v}$ ($R_v(\tilde{a}) = r_v$). Choose a rational left inverse $P_v \in \Q^{r_v \times d_v(a)}$ ($P_v E_v = I_{r_v}$) and an integer $D \ge 1$ clearing all denominators of all $P_v$, so $A_v := D P_v \in \Z^{r_v \times d_v(a)}$ is integral. Then $a' := (\bigotimes_{v \in V} A_v) a = D^m \tilde{a} \in \bigotimes_{v \in V} \Z^{r_v}$ is \emph{integral and concise} ($d_v(a') = r_v = R_v(a')$ for every $v \in V$), satisfies $a' \cong_\Q a$ (so $R_X(a') = R_X(a)$ for all $X \in \mathcal{X}$ and $g(a') = g(a) = w(a) = w(a')$), and satisfies $a' \preceq_M a_1 \oplus \dots \oplus a_q$ by~\cite[Lemma~3.9(ii)]{EtoModular}. Replacing $a$ by $a'$, we assume henceforth that $d_v(a) = R_v(a)$ for every $v \in V$.
+
+\emph{Step~2 (Factorized integer test functionals).} The case $q = 0$ is identical to~\cite[Theorem~7.6]{EtoModular}. Suppose $q \ge 1$ and $\sum_{j=1}^q w(a_j) \le 2^{-\eta} w(a)$ ($\eta > 0$). Put $d := \prod_{v \in V} d_v(a)$, $\kappa := \max(1, \|a\|_\infty)$, $\varepsilon := \eta / 2$, and choose $c \ge 1$ with $2^c \ge 2 d^2 \kappa$ (depending on $a$ alone). Applying $a \preceq_M \bigoplus_j a_j$ at $(\varepsilon, c)$ gives $K, N_0$ and, for $n \ge N_0$, $a^{\otimes n} = P + G + L$ with $P = \sum_{\ell < \mu} \sum_{J \in [q]^n} x_{\ell, J}$ ($\mu \le 2^{\varepsilon n}$), $G \in 2^{cn}\Z$, and $|L| \le 2^{-cn}$. Grouping words $J \in [q]^n$ by $X(J) := \arg\min_{X \in \mathcal{X}} R_X(a_J)/R_X(a)^n$ gives $\sum_{J : X(J) = X} R_X(a_J) \le 2^{-\eta n} R_X(a)^n$ for every $X \in \mathcal{X}$~\cite[(5)]{EtoModular}.
+
+By~\cite[Theorem~7.6, Step~(d)]{EtoModular}, for each $i \in I$ cube pigeonhole~\cite[Lemma~7.7]{EtoModular} yields $Y_i \subseteq U_i^\perp \subseteq \Q^{d_i^n}$ spanned by a basis $B_i \subseteq \{-1, 0, 1\}^{d_i^n}$ with $\mathrm{codim}(Y_i) \le 2^{-\eta n/2} \lambda n R_i(a)^n$ (put $Y_v := \Q^{d_v^n}$ with standard basis $B_v$ for $v \notin I$). Because $S_1, \dots, S_L$ are pairwise disjoint, we apply~\cite[Theorem~7.6, Step~(e)]{EtoModular} independently on each block $\widetilde{Y}_{S_\ell} := \bigotimes_{v \in S_\ell} Y_v$ (dimension $D_\ell := \prod_{v \in S_\ell} \dim Y_v \le \prod_{v \in S_\ell} d_v^n$), obtaining $Y_{S_\ell} \subseteq \widetilde{Y}_{S_\ell} \cap U_{S_\ell}^\perp$ with
+\[
+  e_\ell \;:=\; \dim \widetilde{Y}_{S_\ell} - \dim Y_{S_\ell} \;\le\; 2^{-\eta n/2} \lambda n R_{S_\ell}(a)^n,
+\]
+spanned by integer vectors $\mathcal{S}_\ell \subseteq Y_{S_\ell}$ with $\|y\|_\infty \le D_\ell$ and $\|y\|_1 \le D_\ell \prod_{v \in S_\ell} d_v^n$. Put $V_{\mathrm{out}} := V \setminus \bigsqcup_{\ell=1}^L S_\ell \ni r$. Every test functional $\varphi = (\bigotimes_{v \in V_{\mathrm{out}}} y_v) \otimes \bigotimes_{\ell=1}^L y_{S_\ell}$ ($y_v \in B_v$, $y_{S_\ell} \in \mathcal{S}_\ell$) is an integer vector annihilating $x_{\ell', J}$ for every $X(J) \in \mathcal{X}$, so $\varphi(P) = 0$, and satisfies
+\[
+  \|\varphi\|_1 \;=\; \prod_{v \in V_{\mathrm{out}}} \|y_v\|_1 \cdot \prod_{\ell=1}^L \|y_{S_\ell}\|_1 \;\le\; \prod_{v \in V_{\mathrm{out}}} d_v^n \cdot \prod_{\ell=1}^L \Bigl(D_\ell \prod_{v \in S_\ell} d_v^n\Bigr) \;\le\; d^{2n}.
+\]
+
+\emph{Step~3 (Double-annihilator remainder splitting across disjoint internal nodes).} Suppose for contradiction that $\varphi(a^{\otimes n}) = 0$ across all basis choices, hence on $\mathcal{Y} := (\bigotimes_{v \in V_{\mathrm{out}}} Y_v) \otimes \bigotimes_{\ell=1}^L Y_{S_\ell}$. For $i \in I$ choose a rational projector $p_i$ on $\Q^{d_i^n}$ with $\mathrm{im}(p_i) = Y_i^\perp$ ($p_v := 0$ for $v \notin I$) and put $W_v := \mathrm{im}(1 - p_v)$, so $W_v \times Y_v$ is non-degenerate and $(1 - p_v)^\top|_{Y_v} = \mathrm{Id}_{Y_v}$. Peeling the leaves $I = \{i_1, \dots, i_{|I|}\}$ as $t_{i_u} := (p_{i_u} \prod_{u' < u}(1 - p_{i_{u'}})) a^{\otimes n}$ gives $a^{\otimes n} = \sum_{i \in I} t_i + r_0$, where $R_Y(t_i) \le R_Y(a)^n$ for all $Y \in \mathcal{X}$, $R_i(t_i) \le \mathrm{codim}(Y_i) \le 2^{-\eta n/2} \lambda n R_i(a)^n$, and
+\[
+  r_0 \;:=\; \left(\bigotimes_{v \in V} (1 - p_v)\right) a^{\otimes n} \;\in\; \Bigl(\bigotimes_{v \in V_{\mathrm{out}}} W_v\Bigr) \otimes \bigotimes_{\ell=1}^L W_{S_\ell},
+  \qquad W_{S_\ell} := \bigotimes_{v \in S_\ell} W_v.
+\]
+Since $(1 - p_v)^\top$ fixes $Y_v$, $r_0$ vanishes on $\mathcal{Y}$. For each $\ell \in \{1, \dots, L\}$, the pairing $W_{S_\ell} \times \widetilde{Y}_{S_\ell}$ is non-degenerate, so $Z_\ell^\perp := \{w \in W_{S_\ell} : \langle w, y \rangle = 0 \ \forall\, y \in Y_{S_\ell}\}$ has dimension $\dim \widetilde{Y}_{S_\ell} - \dim Y_{S_\ell} = e_\ell$. Choose a direct-sum complement $W_{S_\ell} = Z_\ell^\perp \oplus K_\ell$, and let $\Pi_\ell : W_{S_\ell} \to W_{S_\ell}$ project onto $Z_\ell^\perp$ along $K_\ell$ (extended to $\bigotimes_{v \in S_\ell} \Q^{d_v^n}$ by pre-composing with $\bigotimes_{v \in S_\ell}(1 - p_v)$). Then $K_\ell \times Y_{S_\ell}$ is non-degenerate, and under $W_{S_\ell}^* \cong \widetilde{Y}_{S_\ell}$ we have $\mathrm{im}((I_{S_\ell} - \Pi_\ell)^\top) = (\ker(I_{S_\ell} - \Pi_\ell))^\perp = (Z_\ell^\perp)^\perp = Y_{S_\ell}$.
+
+Because $S_1, \dots, S_L$ are pairwise disjoint, the operators $\Pi_1, \dots, \Pi_L$ act on disjoint leg sets and commute. Put
+\[
+  t_{S_\ell} \;:=\; \Bigl(\Pi_\ell \otimes \bigotimes_{\ell' < \ell} (I_{S_{\ell'}} - \Pi_{\ell'}) \otimes I_{\mathrm{rest}}\Bigr) r_0 \quad (1 \le \ell \le L),
+  \qquad
+  r_L \;:=\; \Bigl(\bigotimes_{\ell=1}^L (I_{S_\ell} - \Pi_\ell) \otimes I_{\mathrm{out}}\Bigr) r_0.
+\]
+By telescoping, $r_0 = \sum_{\ell=1}^L t_{S_\ell} + r_L$. Moreover, $r_L$ lies in $(\bigotimes_{v \in V_{\mathrm{out}}} W_v) \otimes \bigotimes_{\ell=1}^L K_\ell$, which pairs non-degenerately with $\mathcal{Y}$, and for every functional $\psi$, $(\bigotimes_v (1 - p_v)^\top)(\bigotimes_\ell (I_{S_\ell} - \Pi_\ell)^\top \otimes I_{\mathrm{out}})\psi \in \mathcal{Y}$, on which $a^{\otimes n}$ vanishes; hence $r_L = 0$ and $a^{\otimes n} = \sum_{X \in \mathcal{X}} t_X$!
+
+Now bound $R_Y(t_{S_\ell})$ for every $Y \in \mathcal{X}$:
+\begin{itemize}[leftmargin=*]
+  \item for $Y = S_\ell$, $\mathrm{supp}_{S_\ell}(t_{S_\ell}) \subseteq \mathrm{im}(\Pi_\ell) = Z_\ell^\perp$, so $R_{S_\ell}(t_{S_\ell}) \le e_\ell \le 2^{-\eta n/2} \lambda n R_{S_\ell}(a)^n$;
+  \item for every $Y \in \mathcal{X}$ disjoint from $S_\ell$ (every $S_{\ell''}$ with $\ell'' \ne \ell$ and every leaf $\{i\}$ with $i \notin S_\ell$), $\Pi_\ell$ acts inside $V \setminus Y$, and each factor $(I_{S_{\ell'}} - \Pi_{\ell'})$ ($\ell' < \ell$) acts either inside $Y$ (if $Y = S_{\ell'}$) or inside $V \setminus Y$ (if $Y \cap S_{\ell'} = \varnothing$), multiplying the $Y$-flattening on the left or right; hence $R_Y(t_{S_\ell}) \le R_Y(r_0) \le R_Y(a)^n$;
+  \item for every leaf $Y = \{i\}$ with $i \in S_\ell$, \emph{conciseness of $a$} immediately bounds $R_i(t_{S_\ell})$ by the ambient leg dimension: $R_i(t_{S_\ell}) \le d_i(a)^n = R_i(a)^n$.
+\end{itemize}
+Therefore $w(a)^n = g(a^{\otimes n}) \le \sum_{X \in \mathcal{X}} g(t_X) \le \sum_{X \in \mathcal{X}} w(t_X) \le (\sum_{X \in \mathcal{X}} (\lambda n 2^{-\eta n/2})^{\theta_X}) w(a)^n < w(a)^n$ for all large $n$, a contradiction. Thus some basis functional $\varphi$ satisfies $N_a := \varphi(a^{\otimes n}) \in \Z \setminus \{0\}$ with $|N_a| \le d^{2n} \kappa^n < 2^{cn}$ and $|\varphi(L)| \le d^{2n} 2^{-cn} < 1$, forcing $\varphi(L) = 0$ and $N_a = \varphi(G) \in 2^{cn}\Z \setminus \{0\}$, the desired contradiction.
+\end{proof}
+
+\begin{corollary}[Modularity of $F^\theta$ on graph-tensor direct sums for all five-leg laminar families]\label{cor:graph-tensor-modularity}
+Let $|V| = 5$, let $B \subseteq \mathrm{bipart}(V)$ be any laminar family (including $B_{\mathrm{br}}$, $B_X$, and $B_{\mathrm{ch}}$), and let $\theta \in \mathcal{P}(B)$. Let $S = \bigoplus_{i=1}^{p} H_i$ and $T = \bigoplus_{j=1}^{q} \widetilde{H}_j$ be rational direct sums of graph tensors $H = \langle r \rangle \otimes \bigotimes_{e \in E(V)} \langle m_e \rangle_e$. Then $S \preceq_M T$ implies $F^\theta(S) \le F^\theta(T)$.
+\end{corollary}
+
+\begin{proof}
+Merging along $p(\mathrm{supp}(\theta))$ preserves graph tensors and $\preceq_M$~\cite[Lemma~3.9(iii)]{EtoModular}, reducing to discrete $p(B)$ where Theorem~\ref{thm:disjoint-covering} applies with $g = F^\theta$~\cite[Theorem~5.8]{EtoModular}. Because $F^\theta \in \Delta_\C(5)$ is multiplicative and agrees with $w_\theta$ on every wire and unit tensor~\cite[Examples~4.10--4.11]{EtoModular}, every graph tensor $H$ satisfies $F^\theta(H) = w_\theta(H)$. For each $n \ge 1$, multinomial expansion decomposes $S^{\otimes n} \cong_\Z \bigoplus_{|I| = n} \langle \binom{n}{I} \rangle \otimes H^I$ and $T^{\otimes n} \cong_\Z \bigoplus_{|J| = n} \langle \binom{n}{J} \rangle \otimes \widetilde{H}^J$ into at most $(n + 1)^p$ and $(n + 1)^q$ integral graph-tensor blocks, each of which is $w_\theta$-tight. Choosing $I^*$ maximizing $\binom{n}{I^*} w_\theta(H^{I^*})$ and projecting $a := \langle \binom{n}{I^*} \rangle \otimes H^{I^*} \le_\Z S^{\otimes n} \preceq_M T^{\otimes n}$ via $\{0, 1\}$-block matrices~\cite[Lemma~3.9(ii)]{EtoModular}, Theorem~\ref{thm:disjoint-covering} gives
+\[
+  (n + 1)^{-p} F^\theta(S)^n \;\le\; w_\theta(a) \;\le\; \sum_{|J| = n} w_\theta\Bigl(\Bigl\langle \binom{n}{J} \Bigr\rangle \otimes \widetilde{H}^J\Bigr) \;=\; F^\theta(T)^n;
+\]
+taking $n$-th roots as $n \to \infty$ yields $F^\theta(S) \le F^\theta(T)$.
+\end{proof}
+
+\begin{theorem}[Strict $\preceq_M$-separation of $B_{\mathrm{br}}$ from $K(5)$ and all one-internal-cut families $\mathcal{C}$]\label{thm:bbr-separation}
+Let $V = \{A, B, C, D, E\}$, let $\theta$ be the uniform weight $(\frac15)^5$ on $B_{\mathrm{br}}$~\eqref{eq:bbr}, and let
+\[
+  K^+(5) \;:=\; K(V) \cup \bigl\{\mathrm{res}\, F^\eta \;\big|\; B' \subseteq \mathrm{bipart}(V) \text{ laminar},\ \eta \in \mathcal{P}(B'),\ \mathrm{supp}(\eta) \in \mathcal{C}\bigr\}
+\]
+denote the extended comparison family containing all classical modular points $K(5)$ together with every one-internal-cut modular laminar functional of~\cite[Theorem~A]{EtoModular}.
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \emph{Sharp $\frac{1}{10}$ distance from $\mathcal{C} \cup \textup{(K1)} \cup \textup{(K2)} \cup \textup{(K3)}$.} Across all $561$ families in $\mathcal{C}$ on five legs and all points of $\textup{(K1)} \cup \textup{(K2)} \cup \textup{(K3)}$,
+  \[
+    \min_{f \in K^+(5) \setminus (\textup{(K4)} \cup \textup{(K5)})} \|\alpha_f - \alpha_\theta\|_\infty \;=\; \frac{1}{10},
+  \]
+  attained at $B_{\mathrm{sharp}} = \{A|BCDE, C|ABDE, D|ABCE, E|ABCD, AB|CDE\} \in \mathcal{C}$ with weight $\eta_{\mathrm{sharp}} = (\frac{1}{5}, \frac{1}{4}, \frac{1}{20}, \frac{1}{4}, \frac{1}{4})$.
+  \item \emph{Non-Euclideanity and rational $> \frac{1}{320}$ separation from $\mathcal{S}_{\mathrm{flat}}(V)$.} The shadow $\alpha_\theta$ is non-Euclidean, and every five-point Euclidean distance vector $d \in \R_{\ge 0}^{E(V)}$ (even without imposing $V_1(d) = 1$) satisfies $\|d - \alpha_\theta\|_\infty > \frac{1}{320}$.
+  \item \emph{Explicit integral separating five-tensors.} Put $m := 2^{25} = 33{,}554{,}432$, $a_e := m^{\alpha_\theta(e)} \in \{2^5, 2^{10}, 2^{15}, 2^{20}\}$ for $e \in E(V)$, and
+  \[
+    S \;:=\; \langle 1 \rangle \oplus \bigoplus_{e \in E(V)} \langle 2 a_e \rangle \otimes \langle m \rangle_e,
+    \qquad
+    T \;:=\; \langle 1{,}103{,}809{,}742{,}848 \rangle \oplus \bigoplus_{e \in E(V)} \langle m^2 \rangle_e.
+  \]
+  Then $F^\theta(S) = 2{,}207{,}619{,}485{,}697 > 2{,}207{,}619{,}485{,}696 = F^\theta(T)$, so $S \not\preceq_M T$ by Corollary~\ref{cor:graph-tensor-modularity}, whereas $f(S) < f(T)$ for every $f \in K^+(5)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Ordering $E(V) = (AB,\allowbreak AC,\allowbreak AD,\allowbreak AE,\allowbreak BC,\allowbreak BD,\allowbreak BE,\allowbreak CD,\allowbreak CE,\allowbreak DE)$,~\eqref{eq:tree-shadow} gives $\alpha_\theta = \frac{1}{5}(1,\allowbreak 4,\allowbreak 3,\allowbreak 3,\allowbreak 3,\allowbreak 2,\allowbreak 2,\allowbreak 1,\allowbreak 3,\allowbreak 2)$.
+
+For~(i), every $f \in \textup{(K1)}$ has $\alpha_f \in \{0,1\}^{E(V)}$ ($\|\alpha_f - \alpha_\theta\|_\infty \ge \frac15$), and every $f \in \textup{(K2)} \cup \textup{(K3)}$ equals $\mathrm{res}\, F^\eta$ for some $\mathrm{supp}(\eta)$ with $0$ internal cuts~\cite[Proposition~7.13]{EtoModular}, hence belongs to $\{\mathrm{res}\, F^\eta : \mathrm{supp}(\eta) \in \mathcal{C}\}$. Let $B' := \mathrm{supp}(\eta) \in \mathcal{C}$. Consider the two quartet functionals
+\[
+  q_1(\alpha) \;:=\; \alpha(AC) + \alpha(BE) - \alpha(AB) - \alpha(CE),
+  \qquad
+  q_2(\alpha) \;:=\; \alpha(AC) + \alpha(DE) - \alpha(CD) - \alpha(AE),
+\]
+for which $q_1(\alpha_\theta) = q_2(\alpha_\theta) = \frac25$. On any cut $b \in \mathrm{bipart}(V)$, $q_1(\delta_b) \in \{-2, 0, 2\}$, with $q_1(\delta_b) > 0$ only if $b$ separates $\{A, B\}$ from $\{C, E\}$ ($b \in \{AB|CDE, ABD|CE\}$), and $q_2(\delta_b) > 0$ only if $b$ separates $\{C, D\}$ from $\{A, E\}$ ($b \in \{CD|ABE, BCD|AE\}$). The only non-crossing pair across these two sets is $\{AB|CDE, CD|ABE\}$; if $B'$ contains both cuts and also separates $A$ from $B$ and $C$ from $D$, then $p(B')$ is discrete ($AB|CDE$ and $CD|ABE$ already separate $E$ from $A, B, C, D$), making \emph{both} $AB|CDE$ and $CD|ABE$ internal cuts of $B'$ and contradicting $B' \in \mathcal{C}$! Hence every $B' \in \mathcal{C}$ satisfies $\alpha_\eta(AB) = 0$, or $\alpha_\eta(CD) = 0$, or $q_1(\alpha_\eta) \le 0$, or $q_2(\alpha_\eta) \le 0$; in the first two cases $\|\alpha_\eta - \alpha_\theta\|_\infty \ge \frac15$, and in the last two cases $4\|\alpha_\eta - \alpha_\theta\|_\infty \ge \frac25 \implies \|\alpha_\eta - \alpha_\theta\|_\infty \ge \frac{1}{10}$ (formalized as \nolinkurl{bbr_one_tenth_dual_certificate}, with direct evaluation confirming $\|\alpha_{\eta_{\mathrm{sharp}}} - \alpha_\theta\|_\infty = \frac{1}{10}$).
+
+For~(ii), let $y_A, y_B, y_D, y_E \in \R^d$ realize Euclidean distances $d_{uv} = \|y_u - y_v\|_2$, and put $u := y_A - y_B$, $v := y_D - y_B$, $w := y_E - y_B$. Applying Cauchy--Schwarz $|2\langle 2u + v, w \rangle|^2 \le 4\|w\|_2^2 \|2u + v\|_2^2$ and expanding inner products via $2\langle x, z \rangle = \|x\|_2^2 + \|z\|_2^2 - \|x - z\|_2^2$ yields
+\[
+  \bigl(2 d_{AB}^2 + d_{BD}^2 + 3 d_{BE}^2 - 2 d_{AE}^2 - d_{DE}^2\bigr)^2
+  \;\le\; 4 d_{BE}^2 \bigl(6 d_{AB}^2 + 3 d_{BD}^2 - 2 d_{AD}^2\bigr).
+\]
+At $\alpha_\theta$, the left-hand side equals $(-\frac{4}{25})^2 = \frac{16}{625}$ whereas $6(\frac{1}{25}) + 3(\frac{4}{25}) - 2(\frac{9}{25}) = 0$, proving $\alpha_\theta$ is non-Euclidean; on the closed $\ell_\infty$-ball $\|d - \alpha_\theta\|_\infty \le \frac{1}{320}$, exact rational interval bounds give $\mathrm{LHS} \ge \frac{79{,}263{,}353{,}441}{4{,}194{,}304{,}000{,}000} > \frac{61{,}530{,}392{,}601}{4{,}194{,}304{,}000{,}000} \ge \mathrm{RHS}$ (formalized in Lean~4 as \nolinkurl{bbr_cauchy_schwarz_euclidean_separation_320}).
+
+For~(iii), $\sum_{e \in E(V)} a_e^2 = 2\cdot 2^{10} + 4\cdot 2^{20} + 3\cdot 2^{30} + 2^{40} = 1{,}103{,}809{,}742{,}848$, giving $F^\theta(S) = 1 + 2\sum a_e^2 = 2{,}207{,}619{,}485{,}697 = F^\theta(T) + 1$ by Lemma~\ref{lem:b-shifted-gadget} ($B = 1$). Every $f \in K^+(5)$ has $\|\alpha_f - \alpha_\theta\|_\infty \ge \rho := \frac{1}{320}$ by~(i)--(ii), and $m^{1/5}(1 - m^{-\rho}) = 32(1 - 2^{-5/64}) > 1$ is equivalent to $32^{63} < 31^{64}$, giving $f(T) - f(S) = D(f) - 1 > 0$ (formalized as \nolinkurl{bbr_explicit_separating_pair_m_2_pow_25}).
+\end{proof}
+
+\section{Scope Boundaries and Open Problems on General Two-Cut Modularity}
+\label{sec:scope}
+
+To delineate clearly what is proved versus what remains open, we highlight three structural boundaries uncovered by our analysis:
+
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+  \item \textbf{Non-tight five-tensors on $B_{\mathrm{br}}$ (\cite[\S9.2]{EtoModular}).} Theorem~\ref{thm:disjoint-covering} proves arithmetic covering on $B_{\mathrm{br}}$ for all $w_\theta$-tight demands ($F^\theta(a) = w_\theta(a)$), which suffices for Corollary~\ref{cor:graph-tensor-modularity} and Theorem~\ref{thm:bbr-separation}. On general rational five-tensors, Eto~\cite[Proposition~9.1]{EtoModular} proved that $a = a_1 + a_2 = u_{AB}\otimes v_{CDE} + v_{ABE}\otimes u_{CD} \in (\C^m)^{\otimes 5}$ ($m \ge 2$ even, $\sigma$ a fixed-point-free involution) is jointly irreducible ($a \in I_5$) with $F^\theta(a) < w_\theta(a)$ whenever $(m + 1)^{x+y} > m^x + m^y$ ($x = \theta(AB|CDE), y = \theta(CD|ABE)$). Note that replacing $\sigma$ at odd dimension $d = 3$ by the $3$-cycle $(1\,2\,3)$ already produces $R_A=\dots=R_E=3$ and $R_{AB}=R_{CD}=4$ (so $w_\theta(a_3) > w_\theta(a_{1,3}) + w_\theta(a_{2,3})$ at $x = y = \frac{9}{20}$, verified in \nolinkurl{verifiers/verify_laminar_shadows.py}), while even $m$ is needed specifically for $\mu_3^{m/2}$-irreducibility $a \in I_5$.
+
+  Although $w_\theta$ is not $I_5$-good, writing $B_{\mathrm{br}} = B_1 \cup \{C|ABDE\}$ shows that $B_1 = \{A|BCDE,\allowbreak E|ABCD,\allowbreak AB|CDE,\allowbreak CD|ABE\}$ has $p(B_1) = \{A, B, CD, E\}$ and \emph{only one internal cut} ($B_1 \in \mathcal{C}$), so $g_1 := F^{\tilde{\theta}_1} \in \Delta_M(5)$ ($\tilde{\theta}_1 := (1 - \theta_C)^{-1}\theta|_{B_1}$) is already modular by~\cite[Theorem~A]{EtoModular}! Moreover, Vrana--Zuiddam repeated interpolation~\cite[Proposition~5.1, Theorem~6.8]{VZ2026} guarantees that $\widetilde{w}(s) := g_1(s)^{1-\theta_C} R_C(s)^{\theta_C}$ \emph{is} $I_5$-good and satisfies $F^\theta(a) = g_1(a)^{1-\theta_C} R_C(a)^{\theta_C}$ for \emph{every} $a \in I_5$ (on Eto's $a$, $\mathrm{merge}_{p(B_1)}(a) \notin I_{p(B_1)}$ is reducible on leg $CD$, so the drop below $w_\theta(a)$ is already absorbed inside $g_1(a)$). Direct calculation of the standard-basis marginals of Eto's $a$ gives nonzero eigenvalue spectrum $(\frac12, \frac{1}{2m}, \dots, \frac{1}{2m})$ at $AB|CDE$ and $CD|ABE$, hence $2^{H_\theta(a)} = m^{1-(x+y)/2} 2^{x+y} \le w_\theta(a_1) + w_\theta(a_2)$ (and exploratory numerical $\mathrm{GL}_2^5$ lower-functional and $n = 2, 3$ Schur--Weyl evaluations at $m = 2$ likewise reveal no modularity counterexample). Nevertheless, proving $\preceq_M$-covering for $\widetilde{w}$ on non-tight demands remains open: $g_1(a_J) \ll R_b(a_J)$ does not bound a linear support dimension for cube pigeonhole; tensoring a single-$n$ congruence identity $(Q_C \otimes I)a^{\otimes n} = P'_n + G'_n + L'_n$ produces uncontrolled $G'_n \otimes L'_n$ cross-terms; and Young projectors $P_{\lambda_{AB}}^{AB} = \frac{\dim[\lambda_{AB}]}{n!}\sum_{\sigma \in S_n} \chi_{\lambda_{AB}}(\sigma)(\sigma_A \otimes \sigma_B)$ across an internal cut expand into $n! = 2^{\Theta(n \log n)} \gg 2^{cn}$ local operators.
+  \item \textbf{Nested internal cuts on $k \ge 6$ legs.} Theorem~\ref{thm:disjoint-covering} requires the internal nodes $S_1, \dots, S_L \subset V \setminus \{r\}$ to be pairwise disjoint. On $k \ge 6$ legs, two internal nodes can be nested, e.g.\ $S_1 = \{A, B\} \subsetneq S_2 = \{A, B, C\}$. In \nolinkurl{verifiers/verify_laminar_shadows.py} (Suite~3c), we exhibit a concise $2 \times 2 \times 3 \times 3$ rational tensor $x = e_{00}\otimes(e_{00}+e_{11}) + e_{11}\otimes e_{22}$ ($R_A = R_B = 2, R_C = R_D = 3$) with $R_{AB}(x) = 2 < 4$ and an explicit rank-$3$ idempotent $\Pi_{ABC}$ on $S_2$ for which $R_{AB}((\Pi_{ABC} \otimes I_D)x) = 3 > R_{AB}(x)$, showing that conciseness alone does not protect an inner internal cut $S_1$ from an outer projector $\Pi_{S_2}$ when $R_{S_1}(a) < \prod_{v \in S_1} R_v(a)$.
+  \item \textbf{Non-wire separation for path laminar trees.} By Theorem~\ref{thm:kleg-dichotomy}, the $12$ Type-1 three-cut families on four legs (such as $B = \{A|BCD, C|ABD, AB|CD\}$) and all $180$ internal-cut path families on five legs have $\rho_\infty(\theta) = 0$ because their two-leg wire shadows coincide with $1\mathrm{D}$ modular-flat shadows. Determining whether hypergraph unit tensors $u_S$ ($|S| \ge 3$) or $W_{(k)}$ separate such path laminar functionals from $K(V)$ under $\preceq_M$ is an appealing open problem.
+\end{enumerate}
+
+\section{Reproducibility and Formal Verification}
+\label{sec:repro}
+
+All zero-import Lean~4.37.1 source files and the pure-stdlib zero-float Python verifier are archived at \url{https://github.com/Aargau/laminar-quantum-shadows} (and in \texttt{anc/} of the arXiv source bundle). From the repository root, full verification executes in under $10$~seconds via:
+\begin{verbatim}
+cd lean && lake build LaminarQuantumShadows Verify && cd ..
+python -I -B verifiers/verify_laminar_shadows.py --selftest
+\end{verbatim}
+{\emergencystretch=1.5em
+The Lean package (\nolinkurl{lean/LaminarQuantumShadows.lean}, toolchain \texttt{leanprover/lean4:v4.37.1} over \texttt{Init} alone, with zero external dependencies, zero \texttt{sorry}, and zero \texttt{native\_decide}) formalizes $19$ exported declarations audited via \texttt{\#print axioms} in \nolinkurl{lean/Verify.lean}: \nolinkurl{closed_k_tour_ge_two_width}, \nolinkurl{pathLen_reverse}, \nolinkurl{two_tour_subtraction_cancellation}, \nolinkurl{two_tour_eq_reduces_to_boundary_quartet}, \nolinkurl{quartet_two_tour_exact_excess}, \nolinkurl{quartet_two_tour_separation_gap}, \nolinkurl{no_strict_separation_of_two_tour_eq}, \nolinkurl{affine_rank_one_radon_sign_obstruction}, \nolinkurl{intNormedSpace}, \nolinkurl{not_on_segment_of_strict_triangle}, \nolinkurl{radon_two_crossing_diagonals_impossible}, \nolinkurl{path_tree_isometric_1d_embedding}, \nolinkurl{branched_quartet_not_1d_embeddable}, \nolinkurl{b4max_tours_and_strict_triangles}, \nolinkurl{b_shifted_quadratic_gadget_identity}, \nolinkurl{b_shifted_half_int_rounding_separates}, \nolinkurl{bbr_one_tenth_dual_certificate}, \nolinkurl{bbr_cauchy_schwarz_euclidean_separation_320}, and \nolinkurl{bbr_explicit_separating_pair_m_2_pow_25}. Notably, \nolinkurl{not_on_segment_of_strict_triangle} and \nolinkurl{radon_two_crossing_diagonals_impossible} depend on \emph{zero} axioms (not even \texttt{propext}, \texttt{Classical.choice}, or \texttt{Quot.sound}). The verifier \nolinkurl{verifiers/verify_laminar_shadows.py} enforces zero floating-point constants or identifiers via \texttt{ast.parse} at startup and passes all $10/10$ negative-control mutation tests under \texttt{-{}-selftest}.\par}
+
+\section{AI Contributions and Cross-Model Verification Protocol}
+\label{sec:ai}
+
+This work was conducted under human direction, mathematical synthesis, and final verification (Justin Bronder) using a multi-model research and audit workflow across OpenAI GPT-6.3 Astra and Google Gemini~4 (Carbon and Neon):
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Proofs, constructions, and formalization:} GPT-6.3 Astra identified the four-leg two-tour Cauchy--Crofton Radon-sign mechanism for $B_4^{\max}$ (\cite[\S9.3]{EtoModular}) during a blind December~30, 2026 literature evaluation, while Gemini~4 Carbon independently prioritized the five-leg two-internal-cut modularity question on $B_{\mathrm{br}}$ (\cite[\S9.2]{EtoModular}). Gemini Neon discovered the general $k$-leg two-tour subtraction cancellation identity (Theorem~\ref{thm:two-tour-cancellation}), the complete star/path/branched wire-shadow dichotomy including the $1\mathrm{D}$ flat collision on path trees (Theorem~\ref{thm:kleg-dichotomy}), the factored Schoenberg Gram determinant (Proposition~\ref{prop:gram-det}), the $B$-shifted integer-rounded quadratic gadget for arbitrary real/irrational weights (Theorem~\ref{thm:all-weight-separation}), the concise demand reduction and double-annihilator disjoint two-cut arithmetic covering theorem together with the separation of $B_{\mathrm{br}}$ beyond $K(5) \cup \mathcal{C}$ and the $k = 6$ nested counter-witness (Theorems~\ref{thm:disjoint-covering} and~\ref{thm:bbr-separation}, Section~\ref{sec:scope}), authored the zero-import Lean~4.37.1 formalization (\nolinkurl{LaminarQuantumShadows.lean}), and built the zero-float verifier and $10$-mutant self-test suite.
+  \item \textbf{Verification boundaries:} Every theorem in this manuscript rests on explicit algebraic/geometric proofs, machine-checked Lean~4.37.1 kernel verification, and exact rational/integer certificates rather than unverified LLM assertions.
+\end{itemize}
+
+\begin{thebibliography}{99}
+\emergencystretch=1.5em
+
+\bibitem{AlpogeLean}
+L.~Alp\"oge, Anonymous, and Claude (Anthropic),
+\emph{Lean source \texttt{project-zeros} (December 2026 arithmetic statements)},
+source archive distributed by A.~V.~Sutherland, \url{https://math.mit.edu/~drew/alpoge-anon-claude/} (December 15, 2026).
+
+\bibitem{BCFLN2026}
+A.~Botero, M.~Christandl, T.~C.~Fraser, I.~Leigh, and H.~Nieuwboer,
+\emph{On quantum functionals for higher-order tensors},
+preprint, \href{https://arxiv.org/abs/2604.18283}{arXiv:2604.18283v2} (September 18, 2026).
+
+\bibitem{CVZ2023}
+M.~Christandl, P.~Vrana, and J.~Zuiddam,
+\emph{Universal points in the asymptotic spectrum of tensors},
+J.\ Amer.\ Math.\ Soc.\ \textbf{36} (2023), no.~1, 31--79.
+
+\bibitem{EtoIntegers}
+T.~Eto,
+\emph{The integers we thought we knew: arithmetic tensor geometry through the proofs of Alp\"oge and OpenAI},
+preprint, \href{https://arxiv.org/abs/2612.39031}{arXiv:2612.39031v1} (December 23, 2026).
+
+\bibitem{EtoModular}
+T.~Eto,
+\emph{Modular points in the asymptotic spectrum of rational tensors},
+Hexagon preprint \url{https://hexagonmath.org/2612.12174v1} (December 30, 2026).
+
+\bibitem{GehringLean}
+D.~Gehring,
+\emph{Rational tensor restrictions: partial results on Eto's Question~4.7},
+Lean~4 development v0.1.0, \url{https://github.com/skippyssk/RationalTensorRestrictions} (December 20, 2026).
+
+\bibitem{GehringHex}
+D.~Gehring,
+\emph{Two cases of Eto's Question~4.7 --- modular comparison and exact asymptotic restriction of rational three-tensors},
+Hexagon preprint \url{https://hexagonmath.org/2612.06053v1} (December 22, 2026).
+
+\bibitem{OpenAIATG}
+OpenAI,
+\emph{Arithmetic tensor geometry},
+OpenAI Math Release preprint, \url{https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Arithmetic-tensor-geometry-December-11-2026/paper.pdf} (December 11, 2026).
+
+\bibitem{SDW2026}
+K.~Sakabe, M.~L.~Do\u{g}an, and M.~Walter,
+\emph{Strassen's support functionals coincide with the quantum functionals},
+preprint, \href{https://arxiv.org/abs/2601.21553}{arXiv:2601.21553v2} (October 2, 2026).
+
+\bibitem{Schneider2014}
+R.~Schneider,
+\emph{Convex Bodies: The Brunn--Minkowski Theory},
+2nd expanded ed., Encyclopedia Math.\ Appl., vol.~151, Cambridge Univ.\ Press, Cambridge, 2014.
+
+\bibitem{Schoenberg1935}
+I.~J.~Schoenberg,
+\emph{Remarks to Maurice Fr\'echet's article ``Sur la d\'efinition axiomatique d'une classe d'espace distanci\'es vectoriellement applicable sur l'espace de Hilbert''},
+Ann.\ of Math.\ (2) \textbf{36} (1935), no.~3, 724--732.
+
+\bibitem{Strassen1988}
+V.~Strassen,
+\emph{The asymptotic spectrum of tensors},
+J.\ Reine Angew.\ Math.\ \textbf{384} (1988), 102--152.
+
+\bibitem{VZ2026}
+P.~Vrana and J.~Zuiddam,
+\emph{The asymptotic spectrum of tensors is connected},
+preprint, \href{https://arxiv.org/abs/2611.34664}{arXiv:2611.34664v1} (November 25, 2026).
+
+\bibitem{WigdersonZuiddam2026}
+A.~Wigderson and J.~Zuiddam,
+\emph{Asymptotic spectra: theory, applications, and extensions},
+Bull.\ Amer.\ Math.\ Soc.\ (N.S.) \textbf{63} (2026), no.~2, 199--331.
+
+\end{thebibliography}
+
+\end{document}
