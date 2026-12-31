@@ -1,0 +1,36 @@
+name: Verify
+
+# Triggered manually via workflow_dispatch while the repository is private
+# (preserving private-repo GitHub Actions quota); enable push/pull_request upon public release.
+on:
+  workflow_dispatch:
+
+jobs:
+  lean:
+    name: Zero-import Lean 4.37.1 build and Verify.lean axiom audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build LaminarQuantumShadows and Verify
+        working-directory: lean
+        run: |
+          lake build LaminarQuantumShadows Verify
+
+  python:
+    name: Pure-stdlib zero-float verifier and negative-control mutation self-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Enforce zero floats via AST and run verifier self-tests
+        run: |
+          python -I -B -c "import ast,pathlib; [(_ for _ in ()).throw(AssertionError(p)) for p in pathlib.Path('verifiers').glob('*.py') for n in ast.walk(ast.parse(p.read_text())) if (isinstance(n,ast.Constant) and isinstance(n.value,float)) or (isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='float')]"
+          python -I -B verifiers/verify_laminar_shadows.py --selftest

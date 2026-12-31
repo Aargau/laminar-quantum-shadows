@@ -1,0 +1,12 @@
+name = "laminarQuantumShadows"
+version = "0.1.0"
+defaultTargets = ["LaminarQuantumShadows", "Verify"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "LaminarQuantumShadows"
+
+[[lean_lib]]
+name = "Verify"
