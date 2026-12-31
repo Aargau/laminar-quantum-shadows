@@ -5,7 +5,7 @@ import LaminarQuantumShadows
 
 Prints `#print axioms` on every exported theorem in `LaminarQuantumShadows` to confirm
 `0 sorry`, `0 native_decide` (`Lean.ofReduceBool` / `Lean.trustCompiler` absent), and standard
-Lean 4 kernel axioms only (with `radon_two_crossing_diagonals_impossible` completely axiom-free).
+Lean 4 kernel axioms only.
 -/
 
 #print axioms LaminarQuantumShadows.closed_k_tour_ge_two_width
@@ -23,7 +23,11 @@ Lean 4 kernel axioms only (with `radon_two_crossing_diagonals_impossible` comple
 #print axioms LaminarQuantumShadows.branched_quartet_not_1d_embeddable
 #print axioms LaminarQuantumShadows.b4max_tours_and_strict_triangles
 #print axioms LaminarQuantumShadows.b_shifted_quadratic_gadget_identity
+#print axioms LaminarQuantumShadows.b_shifted_zero_shadow_edge_invariant
+#print axioms LaminarQuantumShadows.intOrderedCommRing
+#print axioms LaminarQuantumShadows.b_shifted_half_int_rounding_separates_ring
 #print axioms LaminarQuantumShadows.b_shifted_half_int_rounding_separates
 #print axioms LaminarQuantumShadows.bbr_one_tenth_dual_certificate
+#print axioms LaminarQuantumShadows.bbr_cauchy_schwarz_euclidean_separation_320_ring
 #print axioms LaminarQuantumShadows.bbr_cauchy_schwarz_euclidean_separation_320
 #print axioms LaminarQuantumShadows.bbr_explicit_separating_pair_m_2_pow_25

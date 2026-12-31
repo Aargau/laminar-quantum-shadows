@@ -1,6 +1,6 @@
 # Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut Covering for Laminar Quantum Functionals
 
-Companion zero-floating-point Python standard-library verifier (`verifiers/verify_laminar_shadows.py`, `0` floating-point literals or references enforced at startup via `ast.parse`, `10/10` negative-control mutants rejected under `--selftest`), zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `0 sorry`, `0 native_decide`) formalization, and manuscript source (`paper/laminar_quantum_shadows.tex` and `.pdf`).
+Companion zero-floating-point Python standard-library verifier (`verifiers/verify_laminar_shadows.py`, `0` floating-point literals or references enforced at startup via `ast.parse`, `13/13` negative-control mutants rejected under `--selftest`), zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `0 sorry`, `0 native_decide`) formalization, and manuscript source (`paper/laminar_quantum_shadows.tex` and `.pdf`).
 
 ---
 
@@ -17,7 +17,7 @@ Companion zero-floating-point Python standard-library verifier (`verifiers/verif
 
 2. **All-Weight $\preceq_M$-Separation via the $B$-Shifted Integer-Rounded Quadratic Gadget (Section 4, Theorem 4.2):**
    - Resolves Eto's open question (`hexagon:2612.12174v1`, Section 9.3) for **all** strictly positive real weights $\theta \in \mathbb{R}_{>0}^5$ on $B_4^{\max}$ (as well as all $12$ Type-2 four-cut families on $4$ legs and every branched one-internal-cut family in $\mathcal{C}$).
-   - Replacing $\langle 1 \rangle$ by $\langle B \rangle$ ($B = \lfloor |E|/4 \rfloor + 1$, so $B = 2$ on $4$ legs) and rounding $a_e = \lfloor m^{\alpha_\theta(e)} + \frac{1}{2} \rfloor \in \mathbb{N}$ constructs explicit integral separating pairs $(S_\theta, T_\theta)$ ($S_\theta \not\preceq_M T_\theta$ while $f(S_\theta) < f(T_\theta)$ for all $f \in K(V)$) even for irrational weights with transcendental wire values, at wire dimension $m \asymp \rho_\infty(\theta)^{-1/\mu_{\min}(\theta)}$.
+   - Summing over all $e \in E(V)$, replacing $\langle 1 \rangle$ by $\langle B_{\mathrm{shift}} \rangle$ ($B_{\mathrm{shift}} = \lfloor |E_{\mathrm{pos}}|/4 \rfloor + 1$ with $E_{\mathrm{pos}} = \{e \in E(V) : \alpha_\theta(e) > 0\}$, so $B_{\mathrm{shift}} = 2$ on $4$ legs), and rounding $a_e = \lfloor m^{\alpha_\theta(e)} + \frac{1}{2} \rfloor \in \mathbb{Z}_{\ge 1}$ for all $e \in E(V)$ (with $m^{\mu_{\min}(\theta)}(1 - m^{-\rho_\infty(\theta)}) > \sqrt{B_{\mathrm{shift}}} + \frac{1}{2}$, and also $m^{\rho_\infty(\theta)} > \sqrt{B_{\mathrm{shift}}} + 1$ when $E_{\mathrm{pos}} \ne E(V)$) constructs explicit integral separating pairs $(S_\theta, T_\theta)$ ($S_\theta \not\preceq_M T_\theta$ while $f(S_\theta) < f(T_\theta)$ for all $f \in K(V)$) even for irrational weights with transcendental wire values, at wire dimension $m \asymp \rho_\infty(\theta)^{-1/\mu_{\min}(\theta)}$.
 
 3. **Disjoint-Internal-Cuts Arithmetic Covering and Strict $\preceq_M$-Separation of $B_{\mathrm{br}}$ Beyond $K(5) \cup \mathcal{C}$ (Section 5, Theorems 5.1 and 5.3):**
    - **Concise Demand Reduction:** Passing to an integral concise demand representative $a' \cong_{\mathbb{Q}} a$ sets $d_v(a') = R_v(a)$ on every leg, preventing non-local projectors $\Pi_\ell$ on $S_\ell$ from raising leaf ranks above $R_v(a)^n$ and proving the arithmetic covering lemma for arbitrary pairwise-disjoint internal cuts on all $w_\theta$-tight demands ($F^\theta(a) = w_\theta(a)$) — refuting Obstruction 2 of Eto (`hexagon:2612.12174v1`, Section 9.1) across every five-leg laminar family ($B_{\mathrm{br}}, B_X, B_{\mathrm{ch}}$).
@@ -33,8 +33,8 @@ Companion zero-floating-point Python standard-library verifier (`verifiers/verif
 ## Repository Layout
 
 - `paper/laminar_quantum_shadows.tex` & `paper/laminar_quantum_shadows.pdf` — Manuscript source and compiled PDF.
-- `verifiers/verify_laminar_shadows.py` & `verifiers/README.txt` — Pure-stdlib zero-float rational/integer verifier (`4` suites + `10`-mutant `--selftest`) and `anc/` guide.
-- `lean/` — Zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `0 sorry`, `0 native_decide`) formalization of `19` declarations (`LaminarQuantumShadows.lean`) and `#print axioms` audit (`Verify.lean`).
+- `verifiers/verify_laminar_shadows.py` & `verifiers/README.txt` — Pure-stdlib zero-float rational/integer verifier (`4` suites + `13`-mutant `--selftest`) and `anc/` guide.
+- `lean/` — Zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `0 sorry`, `0 native_decide`) formalization of `23` declarations (`4` axiom-free; `LaminarQuantumShadows.lean`) and `#print axioms` audit (`Verify.lean`).
 
 ---
 

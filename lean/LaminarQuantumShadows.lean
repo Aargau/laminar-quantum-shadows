@@ -764,11 +764,217 @@ theorem sumSqDiff_nonneg : ∀ (xs ys : List Int), 0 ≤ sumSqDiff xs ys
   | _ :: _, [] => by simp [sumSqDiff]
   | [], _ :: _ => by simp [sumSqDiff]
 
-/-- **6-Edge `B = 2` Integer-Rounding Separation Guarantee (at half-integer scale `× 2`):**
-    For 6 edges (`|E| = 6` on `k = 4` legs) with shift `B = 2` (`4 * B = 8` at scale `2^2 = 4`),
-    if `|2 x_e - 2 a_e| ≤ 1` for all 6 edges (`x = F^θ(⟨m⟩_e)` rounded to nearest integer `a_e`),
-    then `4 * (F^θ(T) - F^θ(S)) ≤ 6 - 8 = -2 < 0` (`F^θ(S) ≥ F^θ(T) + 1/2`), whereas any `f ∈ K`
-    deviating by `|2 f(⟨m⟩_{e_0}) - 2 a_{e_0}| ≥ 3` on even one edge satisfies `f(T) - f(S) > 0`. -/
+/-- Appending an unseparated edge (`e ∉ E_pos`, where `α_θ(e) = 0`, `F^θ(⟨m⟩_e) = m^0 = 1`, and
+    `a_e = 1`) contributes `(1 - 1)^2 = 0` to `sumSqDiff`, leaving `F^θ(T) - F^θ(S)` invariant
+    when Theorem 4.2 sums unconditionally over all `e ∈ E(V)`. -/
+theorem b_shifted_zero_shadow_edge_invariant :
+    ∀ (fU a : List Int),
+      fU.length = a.length →
+      sumSqDiff (fU ++ [1]) (a ++ [1]) = sumSqDiff fU a
+  | [], [], _ => by simp [sumSqDiff]
+  | x :: xs, y :: ys, hlen => by
+      simp only [List.length_cons] at hlen
+      simp only [List.cons_append, sumSqDiff]
+      rw [b_shifted_zero_shadow_edge_invariant xs ys (by omega)]
+  | _ :: _, [], hlen => by simp at hlen
+  | [], _ :: _, hlen => by simp at hlen
+
+/-- Minimal transparent axiomatization of a linearly ordered commutative ring `R` of
+    characteristic zero (satisfied by `ℝ`, `ℚ`, and `ℤ`), enabling continuous interval proofs
+    without discrete integer case enumeration. -/
+structure OrderedCommRing (R : Type) where
+  zero     : R
+  one      : R
+  add      : R → R → R
+  sub      : R → R → R
+  neg      : R → R
+  mul      : R → R → R
+  ofInt    : Int → R
+  le       : R → R → Prop
+  lt       : R → R → Prop
+  ofInt_zero : ofInt 0 = zero
+  ofInt_one  : ofInt 1 = one
+  ofInt_add  : ∀ a b, ofInt (a + b) = add (ofInt a) (ofInt b)
+  ofInt_sub  : ∀ a b, ofInt (a - b) = sub (ofInt a) (ofInt b)
+  ofInt_neg  : ∀ a, ofInt (-a) = neg (ofInt a)
+  ofInt_mul  : ∀ a b, ofInt (a * b) = mul (ofInt a) (ofInt b)
+  ofInt_le   : ∀ a b, a ≤ b → le (ofInt a) (ofInt b)
+  ofInt_lt   : ∀ a b, a < b → lt (ofInt a) (ofInt b)
+  neg_neg    : ∀ x, neg (neg x) = x
+  neg_zero   : neg zero = zero
+  neg_mul_neg: ∀ x y, mul (neg x) (neg y) = mul x y
+  le_trans   : ∀ x y z, le x y → le y z → le x z
+  le_total   : ∀ x y, le x y ∨ le y x
+  lt_of_le_of_lt : ∀ x y z, le x y → lt y z → lt x z
+  lt_of_lt_of_le : ∀ x y z, lt x y → le y z → lt x z
+  add_le_add : ∀ a b c d, le a b → le c d → le (add a c) (add b d)
+  sub_le_sub : ∀ a b c d, le a b → le d c → le (sub a c) (sub b d)
+  neg_le_neg : ∀ a b, le a b → le (neg b) (neg a)
+  mul_nonneg : ∀ a b, le zero a → le zero b → le zero (mul a b)
+  mul_nonpos_of_nonneg_of_nonpos : ∀ a b, le zero a → le b zero → le (mul a b) zero
+  mul_le_mul_of_nonneg : ∀ a b c d, le a b → le c d → le zero a → le zero c → le (mul a c) (mul b d)
+  mul_le_mul_left_nonneg : ∀ c a b, le zero c → le a b → le (mul c a) (mul c b)
+
+/-- Concrete inhabited witness of `OrderedCommRing` on `Int`. -/
+def intOrderedCommRing : OrderedCommRing Int where
+  zero       := 0
+  one        := 1
+  add        := (· + ·)
+  sub        := (· - ·)
+  neg        := (-·)
+  mul        := (· * ·)
+  ofInt      := id
+  le         := (· ≤ ·)
+  lt         := (· < ·)
+  ofInt_zero := rfl
+  ofInt_one  := rfl
+  ofInt_add  := fun _ _ => rfl
+  ofInt_sub  := fun _ _ => rfl
+  ofInt_neg  := fun _ => rfl
+  ofInt_mul  := fun _ _ => rfl
+  ofInt_le   := fun _ _ h => h
+  ofInt_lt   := fun _ _ h => h
+  neg_neg    := Int.neg_neg
+  neg_zero   := rfl
+  neg_mul_neg:= fun x y => by simp [Int.neg_mul, Int.mul_neg]
+  le_trans   := fun _ _ _ h1 h2 => Int.le_trans h1 h2
+  le_total   := fun a b => by omega
+  lt_of_le_of_lt := fun _ _ _ h1 h2 => Int.lt_of_le_of_lt h1 h2
+  lt_of_lt_of_le := fun _ _ _ h1 h2 => Int.lt_of_lt_of_le h1 h2
+  add_le_add := fun _ _ _ _ h1 h2 => Int.add_le_add h1 h2
+  sub_le_sub := fun _ _ _ _ h1 h2 => by omega
+  neg_le_neg := fun _ _ h => by omega
+  mul_nonneg := fun _ _ h1 h2 => Int.mul_nonneg h1 h2
+  mul_nonpos_of_nonneg_of_nonpos := fun _ _ h1 h2 => Int.mul_nonpos_of_nonneg_of_nonpos h1 h2
+  mul_le_mul_of_nonneg := fun _ _ _ _ h1 h2 h3 h4 => Int.mul_le_mul h1 h2 h4 (Int.le_trans h3 h1)
+  mul_le_mul_left_nonneg := fun _ _ _ hc hab => Int.mul_le_mul_of_nonneg_left hab hc
+
+theorem ring_sq_nonneg {R : Type} (K : OrderedCommRing R) (x : R) :
+    K.le K.zero (K.mul x x) := by
+  rcases K.le_total K.zero x with hpos | hneg
+  · exact K.mul_nonneg x x hpos hpos
+  · have hnx : K.le K.zero (K.neg x) := by
+      have := K.neg_le_neg x K.zero hneg
+      rwa [K.neg_zero] at this
+    rw [← K.neg_mul_neg x x]
+    exact K.mul_nonneg _ _ hnx hnx
+
+theorem ring_sq_le_of_symm_bounds {R : Type} (K : OrderedCommRing R) (z c : R)
+    (_hc : K.le K.zero c) (hlo : K.le (K.neg c) z) (hhi : K.le z c) :
+    K.le (K.mul z z) (K.mul c c) := by
+  rcases K.le_total K.zero z with hz | hz
+  · exact K.mul_le_mul_of_nonneg z c z c hhi hhi hz hz
+  · have hnz0 : K.le K.zero (K.neg z) := by
+      have := K.neg_le_neg z K.zero hz
+      rwa [K.neg_zero] at this
+    have hnzc : K.le (K.neg z) c := by
+      have := K.neg_le_neg (K.neg c) z hlo
+      rwa [K.neg_neg] at this
+    rw [← K.neg_mul_neg z z]
+    exact K.mul_le_mul_of_nonneg (K.neg z) c (K.neg z) c hnzc hnzc hnz0 hnz0
+
+theorem ring_sq_ge_of_symm_outer {R : Type} (K : OrderedCommRing R) (z c : R)
+    (hc : K.le K.zero c) (hout : K.le c z ∨ K.le z (K.neg c)) :
+    K.le (K.mul c c) (K.mul z z) := by
+  rcases hout with hge | hle
+  · exact K.mul_le_mul_of_nonneg c z c z hge hge hc hc
+  · have hcz : K.le c (K.neg z) := by
+      have := K.neg_le_neg z (K.neg c) hle
+      rwa [K.neg_neg] at this
+    rw [← K.neg_mul_neg z z]
+    exact K.mul_le_mul_of_nonneg c (K.neg z) c (K.neg z) hcz hcz hc hc
+
+theorem ring_sq_interval {R : Type} (K : OrderedCommRing R) (a x b : R)
+    (ha : K.le K.zero a) (hax : K.le a x) (hxb : K.le x b) :
+    K.le (K.mul a a) (K.mul x x) ∧ K.le (K.mul x x) (K.mul b b) := by
+  have hx : K.le K.zero x := K.le_trans K.zero a x ha hax
+  exact ⟨K.mul_le_mul_of_nonneg a x a x hax hax ha ha,
+         K.mul_le_mul_of_nonneg x b x b hxb hxb hx hx⟩
+
+/-- **Continuous Ring-Order 6-Edge `B = 2` Rounding Guarantee (holds over `ℝ`, `ℚ`, and `ℤ`):**
+    For arbitrary ring elements `d1..d6 ∈ [-1, 1]` and `|g1| ≥ 3` (`3 ≤ g1 ∨ g1 ≤ -3`),
+    pure ring-order multiplication monotonicity proves `∑ d_i^2 - 8 ≤ -2` and `0 < ∑ g_i^2 - 8`
+    with zero discrete integer enumeration and zero axioms. -/
+theorem b_shifted_half_int_rounding_separates_ring {R : Type} (K : OrderedCommRing R)
+    (d1 d2 d3 d4 d5 d6 g1 g2 g3 g4 g5 g6 : R)
+    (h1 : K.le (K.neg K.one) d1 ∧ K.le d1 K.one)
+    (h2 : K.le (K.neg K.one) d2 ∧ K.le d2 K.one)
+    (h3 : K.le (K.neg K.one) d3 ∧ K.le d3 K.one)
+    (h4 : K.le (K.neg K.one) d4 ∧ K.le d4 K.one)
+    (h5 : K.le (K.neg K.one) d5 ∧ K.le d5 K.one)
+    (h6 : K.le (K.neg K.one) d6 ∧ K.le d6 K.one)
+    (hg1 : K.le (K.ofInt 3) g1 ∨ K.le g1 (K.neg (K.ofInt 3))) :
+    let sumD := K.add (K.add (K.add (K.add (K.add (K.mul d1 d1) (K.mul d2 d2)) (K.mul d3 d3))
+                                    (K.mul d4 d4)) (K.mul d5 d5)) (K.mul d6 d6)
+    let sumG := K.add (K.add (K.add (K.add (K.add (K.mul g1 g1) (K.mul g2 g2)) (K.mul g3 g3))
+                                    (K.mul g4 g4)) (K.mul g5 g5)) (K.mul g6 g6)
+    K.le (K.sub sumD (K.ofInt 8)) (K.ofInt (-2)) ∧
+    K.lt K.zero (K.sub sumG (K.ofInt 8)) := by
+  dsimp only
+  have h01 : K.le K.zero K.one := by
+    rw [← K.ofInt_zero, ← K.ofInt_one]; exact K.ofInt_le 0 1 (by decide)
+  have h11 : K.mul K.one K.one = K.ofInt 1 := by
+    rw [← K.ofInt_one, ← K.ofInt_mul]; rfl
+  have sq1 : ∀ z, K.le (K.neg K.one) z ∧ K.le z K.one → K.le (K.mul z z) (K.ofInt 1) := by
+    intro z ⟨hl, hu⟩
+    have := ring_sq_le_of_symm_bounds K z K.one h01 hl hu
+    rwa [h11] at this
+  have s1 := sq1 d1 h1; have s2 := sq1 d2 h2; have s3 := sq1 d3 h3
+  have s4 := sq1 d4 h4; have s5 := sq1 d5 h5; have s6 := sq1 d6 h6
+  have hsumD : K.le (K.add (K.add (K.add (K.add (K.add (K.mul d1 d1) (K.mul d2 d2)) (K.mul d3 d3))
+                                         (K.mul d4 d4)) (K.mul d5 d5)) (K.mul d6 d6))
+                    (K.ofInt 6) := by
+    have p2 := K.add_le_add _ _ _ _ s1 s2
+    rw [← K.ofInt_add] at p2
+    have p3 := K.add_le_add _ _ _ _ p2 s3
+    rw [← K.ofInt_add] at p3
+    have p4 := K.add_le_add _ _ _ _ p3 s4
+    rw [← K.ofInt_add] at p4
+    have p5 := K.add_le_add _ _ _ _ p4 s5
+    rw [← K.ofInt_add] at p5
+    have p6 := K.add_le_add _ _ _ _ p5 s6
+    rw [← K.ofInt_add] at p6
+    exact p6
+  have hsubD : K.le (K.sub (K.add (K.add (K.add (K.add (K.add (K.mul d1 d1) (K.mul d2 d2)) (K.mul d3 d3))
+                                                (K.mul d4 d4)) (K.mul d5 d5)) (K.mul d6 d6))
+                           (K.ofInt 8))
+                    (K.ofInt (-2)) := by
+    have h88 : K.le (K.ofInt 8) (K.ofInt 8) := K.ofInt_le 8 8 (by decide)
+    have hs := K.sub_le_sub _ _ _ _ hsumD h88
+    rw [← K.ofInt_sub] at hs
+    exact hs
+  have h03 : K.le K.zero (K.ofInt 3) := by
+    rw [← K.ofInt_zero]; exact K.ofInt_le 0 3 (by decide)
+  have sg1 : K.le (K.ofInt 9) (K.mul g1 g1) := by
+    have := ring_sq_ge_of_symm_outer K g1 (K.ofInt 3) h03 hg1
+    rw [← K.ofInt_mul] at this
+    exact this
+  have n2 := ring_sq_nonneg K g2; have n3 := ring_sq_nonneg K g3
+  have n4 := ring_sq_nonneg K g4; have n5 := ring_sq_nonneg K g5
+  have n6 := ring_sq_nonneg K g6
+  rw [← K.ofInt_zero] at n2 n3 n4 n5 n6
+  have hsumG : K.le (K.ofInt 9)
+                    (K.add (K.add (K.add (K.add (K.add (K.mul g1 g1) (K.mul g2 g2)) (K.mul g3 g3))
+                                         (K.mul g4 g4)) (K.mul g5 g5)) (K.mul g6 g6)) := by
+    have q2 := K.add_le_add _ _ _ _ sg1 n2; rw [← K.ofInt_add] at q2
+    have q3 := K.add_le_add _ _ _ _ q2 n3;  rw [← K.ofInt_add] at q3
+    have q4 := K.add_le_add _ _ _ _ q3 n4;  rw [← K.ofInt_add] at q4
+    have q5 := K.add_le_add _ _ _ _ q4 n5;  rw [← K.ofInt_add] at q5
+    have q6 := K.add_le_add _ _ _ _ q5 n6;  rw [← K.ofInt_add] at q6
+    exact q6
+  have hsubG : K.le (K.ofInt 1)
+                    (K.sub (K.add (K.add (K.add (K.add (K.add (K.mul g1 g1) (K.mul g2 g2)) (K.mul g3 g3))
+                                                (K.mul g4 g4)) (K.mul g5 g5)) (K.mul g6 g6))
+                           (K.ofInt 8)) := by
+    have h88 : K.le (K.ofInt 8) (K.ofInt 8) := K.ofInt_le 8 8 (by decide)
+    have hs := K.sub_le_sub _ _ _ _ hsumG h88
+    rw [← K.ofInt_sub] at hs
+    exact hs
+  have h0_lt_1 : K.lt K.zero (K.ofInt 1) := by
+    rw [← K.ofInt_zero]; exact K.ofInt_lt 0 1 (by decide)
+  exact ⟨hsubD, K.lt_of_lt_of_le _ _ _ h0_lt_1 hsubG⟩
+
+/-- Specialization of `b_shifted_half_int_rounding_separates_ring` to `Int`. -/
 theorem b_shifted_half_int_rounding_separates
     (d1 d2 d3 d4 d5 d6 g1 g2 g3 g4 g5 g6 : Int)
     (h1 : iabs d1 ≤ 1) (h2 : iabs d2 ≤ 1) (h3 : iabs d3 ≤ 1)
@@ -776,36 +982,13 @@ theorem b_shifted_half_int_rounding_separates
     (hg1 : 3 ≤ iabs g1) :
     (d1 * d1 + d2 * d2 + d3 * d3 + d4 * d4 + d5 * d5 + d6 * d6 - 8 ≤ -2) ∧
     (0 < g1 * g1 + g2 * g2 + g3 * g3 + g4 * g4 + g5 * g5 + g6 * g6 - 8) := by
-  have sq_le_one : ∀ z : Int, iabs z ≤ 1 → z * z ≤ 1 := by
-    intro z hz; unfold iabs at hz
-    have hbounds : -1 ≤ z ∧ z ≤ 1 := by split at hz <;> omega
-    rcases hbounds with ⟨hl, hu⟩
-    have : z = -1 ∨ z = 0 ∨ z = 1 := by omega
-    rcases this with rfl | rfl | rfl <;> decide
-  have sq_nonneg : ∀ z : Int, 0 ≤ z * z := by
-    intro z
-    by_cases h : 0 ≤ z
-    · exact Int.mul_nonneg h h
-    · have hneg : 0 ≤ -z := by omega
-      have heq : z * z = (-z) * (-z) := by simp [Int.neg_mul, Int.mul_neg]
-      rw [heq]; exact Int.mul_nonneg hneg hneg
-  have h_g1_sq : 9 ≤ g1 * g1 := by
-    unfold iabs at hg1
-    by_cases h : g1 ≥ 0
-    · simp [h] at hg1
-      have := Int.mul_le_mul hg1 hg1 (by omega) h
-      simpa using this
-    · simp [h] at hg1
-      have hpos : 0 ≤ -g1 := by omega
-      have heq : g1 * g1 = (-g1) * (-g1) := by simp [Int.neg_mul, Int.mul_neg]
-      rw [heq]
-      have := Int.mul_le_mul hg1 hg1 (by omega) hpos
-      simpa using this
-  have s1 := sq_le_one d1 h1; have s2 := sq_le_one d2 h2; have s3 := sq_le_one d3 h3
-  have s4 := sq_le_one d4 h4; have s5 := sq_le_one d5 h5; have s6 := sq_le_one d6 h6
-  have n2 := sq_nonneg g2; have n3 := sq_nonneg g3; have n4 := sq_nonneg g4
-  have n5 := sq_nonneg g5; have n6 := sq_nonneg g6
-  omega
+  have bnd : ∀ z : Int, iabs z ≤ 1 → (-1 ≤ z ∧ z ≤ 1) := by
+    intro z hz; unfold iabs at hz; split at hz <;> omega
+  have out : 3 ≤ g1 ∨ g1 ≤ -3 := by
+    unfold iabs at hg1; split at hg1 <;> omega
+  exact b_shifted_half_int_rounding_separates_ring intOrderedCommRing
+    d1 d2 d3 d4 d5 d6 g1 g2 g3 g4 g5 g6
+    (bnd d1 h1) (bnd d2 h2) (bnd d3 h3) (bnd d4 h4) (bnd d5 h5) (bnd d6 h6) out
 
 /-- **Sharp `1/10` Dual Certificate Separating `B_br` from All 561 Families in `C` (`≤ 1` Internal Cut):**
     At common denominator `10` (so `10 * α_{B_br}` on `(AB, AC, AD, AE, BC, BD, BE, CD, CE, DE)`
@@ -847,13 +1030,115 @@ theorem bbr_one_tenth_dual_certificate
           unfold iabs at cCD cAC cAE ⊢
           split at cCD <;> split at cAC <;> split at cAE <;> split <;> omega
 
-/-- **`> 1/320` Cauchy-Schwarz Separation of `B_br` from All 5-Point Euclidean Metrics:**
-    At scale `320` (where `320 * α_{B_br}` on `(AB, BD, AD, BE, AE, DE)` is `(64, 128, 192, 128, 192, 128)`),
-    any 4-point Euclidean metric on `{A, B, D, E}` satisfies the Gram Cauchy-Schwarz inequality
-    `(2 dAB^2 + dBD^2 + 3 dBE^2 - 2 dAE^2 - dDE^2)^2 ≤ 4 dBE^2 (6 dAB^2 + 3 dBD^2 - 2 dAD^2)`
-    (on `u = yA - yB, v = yD - yB, w = yE - yB`: `|2⟨2u+v, w⟩|^2 ≤ 4‖w‖^2 ‖2u+v‖^2`).
-    We prove that no integer/real tuple within `ℓ_∞` radius `1/320` (`|D_e - 320 α_e| ≤ 1`) can
-    satisfy this inequality! -/
+/-- **Continuous Ring-Order `> 1/320` Cauchy-Schwarz Separation of `B_br` (over `ℝ`, `ℚ`, `ℤ`):**
+    At scale `320`, for arbitrary elements `dAB, dBD, dAD, dBE, dAE, dDE` of any linearly ordered
+    commutative ring `R` lying in the closed intervals `[63, 65]`, `[127, 129]`, `[191, 193]`,
+    pure ring-order multiplication monotonicity proves
+    `4 * dBE^2 * rhsFactor ≤ 153,829,404 < 198,161,929 ≤ lhs^2`
+    with zero discrete integer enumeration and zero axioms! -/
+theorem bbr_cauchy_schwarz_euclidean_separation_320_ring {R : Type} (K : OrderedCommRing R)
+    (dAB dBD dAD dBE dAE dDE : R)
+    (hAB : K.le (K.ofInt 63) dAB ∧ K.le dAB (K.ofInt 65))
+    (hBD : K.le (K.ofInt 127) dBD ∧ K.le dBD (K.ofInt 129))
+    (hAD : K.le (K.ofInt 191) dAD ∧ K.le dAD (K.ofInt 193))
+    (hBE : K.le (K.ofInt 127) dBE ∧ K.le dBE (K.ofInt 129))
+    (hAE : K.le (K.ofInt 191) dAE ∧ K.le dAE (K.ofInt 193))
+    (hDE : K.le (K.ofInt 127) dDE ∧ K.le dDE (K.ofInt 129)) :
+    let sAB := K.mul dAB dAB
+    let sBD := K.mul dBD dBD
+    let sAD := K.mul dAD dAD
+    let sBE := K.mul dBE dBE
+    let sAE := K.mul dAE dAE
+    let sDE := K.mul dDE dDE
+    let lhs := K.sub (K.sub (K.add (K.add (K.mul (K.ofInt 2) sAB) sBD) (K.mul (K.ofInt 3) sBE))
+                            (K.mul (K.ofInt 2) sAE))
+                     sDE
+    let rhsFactor := K.sub (K.add (K.mul (K.ofInt 6) sAB) (K.mul (K.ofInt 3) sBD))
+                           (K.mul (K.ofInt 2) sAD)
+    K.lt (K.mul (K.mul (K.ofInt 4) sBE) rhsFactor) (K.mul lhs lhs) := by
+  dsimp only
+  have sq_bnd : ∀ (lo hi : Int) (x : R), 0 ≤ lo →
+      (K.le (K.ofInt lo) x ∧ K.le x (K.ofInt hi)) →
+      (K.le (K.ofInt (lo * lo)) (K.mul x x) ∧ K.le (K.mul x x) (K.ofInt (hi * hi))) := by
+    intro lo hi x hlo ⟨h1, h2⟩
+    have h0lo : K.le K.zero (K.ofInt lo) := by rw [← K.ofInt_zero]; exact K.ofInt_le 0 lo hlo
+    have ⟨b1, b2⟩ := ring_sq_interval K (K.ofInt lo) x (K.ofInt hi) h0lo h1 h2
+    rw [← K.ofInt_mul] at b1 b2
+    exact ⟨b1, b2⟩
+  have ⟨ab_lo, ab_hi⟩ := sq_bnd 63 65 dAB (by decide) hAB
+  have ⟨bd_lo, bd_hi⟩ := sq_bnd 127 129 dBD (by decide) hBD
+  have ⟨ad_lo, ad_hi⟩ := sq_bnd 191 193 dAD (by decide) hAD
+  have ⟨be_lo, be_hi⟩ := sq_bnd 127 129 dBE (by decide) hBE
+  have ⟨ae_lo, ae_hi⟩ := sq_bnd 191 193 dAE (by decide) hAE
+  have ⟨de_lo, de_hi⟩ := sq_bnd 127 129 dDE (by decide) hDE
+
+  have scale_le : ∀ (c : Int) {u v : R}, 0 ≤ c → K.le u v → K.le (K.mul (K.ofInt c) u) (K.mul (K.ofInt c) v) := by
+    intro c u v hc huv
+    have h0c : K.le K.zero (K.ofInt c) := by rw [← K.ofInt_zero]; exact K.ofInt_le 0 c hc
+    exact K.mul_le_mul_left_nonneg (K.ofInt c) u v h0c huv
+
+  -- Upper-bound lhs ≤ -14077:
+  have t1 := scale_le 2 (by decide) ab_hi; rw [← K.ofInt_mul] at t1
+  have t2 := K.add_le_add _ _ _ _ t1 bd_hi; rw [← K.ofInt_add] at t2
+  have t3s := scale_le 3 (by decide) be_hi; rw [← K.ofInt_mul] at t3s
+  have t3 := K.add_le_add _ _ _ _ t2 t3s; rw [← K.ofInt_add] at t3
+  have t4s := scale_le 2 (by decide) ae_lo; rw [← K.ofInt_mul] at t4s
+  have t4 := K.sub_le_sub _ _ _ _ t3 t4s; rw [← K.ofInt_sub] at t4
+  have hlhs_ub := K.sub_le_sub _ _ _ _ t4 de_lo; rw [← K.ofInt_sub] at hlhs_ub
+  -- Note (2*4225 + 16641 + 3*16641 - 2*36481 - 16129 : Int) = -14077!
+  have hlhs_neg : K.le (K.sub (K.sub (K.add (K.add (K.mul (K.ofInt 2) (K.mul dAB dAB)) (K.mul dBD dBD))
+                                            (K.mul (K.ofInt 3) (K.mul dBE dBE)))
+                                     (K.mul (K.ofInt 2) (K.mul dAE dAE)))
+                              (K.mul dDE dDE))
+                       (K.neg (K.ofInt 14077)) := by
+    rw [← K.ofInt_neg]; exact hlhs_ub
+
+  have h0_14077 : K.le K.zero (K.ofInt 14077) := by
+    rw [← K.ofInt_zero]; exact K.ofInt_le 0 14077 (by decide)
+  have hlhs_sq : K.le (K.ofInt 198161929)
+    (K.mul (K.sub (K.sub (K.add (K.add (K.mul (K.ofInt 2) (K.mul dAB dAB)) (K.mul dBD dBD))
+                                (K.mul (K.ofInt 3) (K.mul dBE dBE)))
+                         (K.mul (K.ofInt 2) (K.mul dAE dAE)))
+                  (K.mul dDE dDE))
+           (K.sub (K.sub (K.add (K.add (K.mul (K.ofInt 2) (K.mul dAB dAB)) (K.mul dBD dBD))
+                                (K.mul (K.ofInt 3) (K.mul dBE dBE)))
+                         (K.mul (K.ofInt 2) (K.mul dAE dAE)))
+                  (K.mul dDE dDE))) := by
+    have := ring_sq_ge_of_symm_outer K _ (K.ofInt 14077) h0_14077 (Or.inr hlhs_neg)
+    rw [← K.ofInt_mul] at this
+    exact this
+
+  -- Upper-bound rhsFactor ≤ 2311 and 4 * dBE^2 ≤ 66564:
+  have r1 := scale_le 6 (by decide) ab_hi; rw [← K.ofInt_mul] at r1
+  have r2s := scale_le 3 (by decide) bd_hi; rw [← K.ofInt_mul] at r2s
+  have r2 := K.add_le_add _ _ _ _ r1 r2s; rw [← K.ofInt_add] at r2
+  have r3s := scale_le 2 (by decide) ad_lo; rw [← K.ofInt_mul] at r3s
+  have hrhs_ub := K.sub_le_sub _ _ _ _ r2 r3s; rw [← K.ofInt_sub] at hrhs_ub
+
+  have h4be_ub := scale_le 4 (by decide) be_hi; rw [← K.ofInt_mul] at h4be_ub
+  have h4be_lo := scale_le 4 (by decide) be_lo; rw [← K.ofInt_mul] at h4be_lo
+  have h4be_nn : K.le K.zero (K.mul (K.ofInt 4) (K.mul dBE dBE)) := by
+    have h0_low : K.le K.zero (K.ofInt (4 * (127 * 127))) := by
+      rw [← K.ofInt_zero]; exact K.ofInt_le 0 _ (by decide)
+    exact K.le_trans _ _ _ h0_low h4be_lo
+
+  let rf := K.sub (K.add (K.mul (K.ofInt 6) (K.mul dAB dAB)) (K.mul (K.ofInt 3) (K.mul dBD dBD)))
+                  (K.mul (K.ofInt 2) (K.mul dAD dAD))
+  have hprod_ub : K.le (K.mul (K.mul (K.ofInt 4) (K.mul dBE dBE)) rf) (K.ofInt 153829404) := by
+    rcases K.le_total K.zero rf with hrf_pos | hrf_neg
+    · have hp := K.mul_le_mul_of_nonneg _ _ _ _ h4be_ub hrhs_ub h4be_nn hrf_pos
+      rw [← K.ofInt_mul] at hp
+      exact hp
+    · have hnp := K.mul_nonpos_of_nonneg_of_nonpos _ _ h4be_nn hrf_neg
+      have h0_hi : K.le K.zero (K.ofInt 153829404) := by
+        rw [← K.ofInt_zero]; exact K.ofInt_le 0 153829404 (by decide)
+      exact K.le_trans _ _ _ hnp h0_hi
+
+  have hgap : K.lt (K.ofInt 153829404) (K.ofInt 198161929) :=
+    K.ofInt_lt 153829404 198161929 (by decide)
+  exact K.lt_of_lt_of_le _ _ _ (K.lt_of_le_of_lt _ _ _ hprod_ub hgap) hlhs_sq
+
+/-- Specialization of `bbr_cauchy_schwarz_euclidean_separation_320_ring` to `Int`. -/
 theorem bbr_cauchy_schwarz_euclidean_separation_320
     (dAB dBD dAD dBE dAE dDE : Int)
     (hAB : 63 ≤ dAB ∧ dAB ≤ 65)
@@ -864,50 +1149,9 @@ theorem bbr_cauchy_schwarz_euclidean_separation_320
     (hDE : 127 ≤ dDE ∧ dDE ≤ 129) :
     let lhs := 2 * (dAB * dAB) + dBD * dBD + 3 * (dBE * dBE) - 2 * (dAE * dAE) - dDE * dDE
     let rhsFactor := 6 * (dAB * dAB) + 3 * (dBD * dBD) - 2 * (dAD * dAD)
-    4 * (dBE * dBE) * rhsFactor < lhs * lhs := by
-  dsimp only
-  -- Bound each square explicitly over its 3-integer interval [c-1, c+1]
-  have sAB : 3969 ≤ dAB * dAB ∧ dAB * dAB ≤ 4225 := by
-    have : dAB = 63 ∨ dAB = 64 ∨ dAB = 65 := by omega
-    rcases this with rfl | rfl | rfl <;> decide
-  have sBD : 16129 ≤ dBD * dBD ∧ dBD * dBD ≤ 16641 := by
-    have : dBD = 127 ∨ dBD = 128 ∨ dBD = 129 := by omega
-    rcases this with rfl | rfl | rfl <;> decide
-  have sAD : 36481 ≤ dAD * dAD ∧ dAD * dAD ≤ 37249 := by
-    have : dAD = 191 ∨ dAD = 192 ∨ dAD = 193 := by omega
-    rcases this with rfl | rfl | rfl <;> decide
-  have sBE : 16129 ≤ dBE * dBE ∧ dBE * dBE ≤ 16641 := by
-    have : dBE = 127 ∨ dBE = 128 ∨ dBE = 129 := by omega
-    rcases this with rfl | rfl | rfl <;> decide
-  have sAE : 36481 ≤ dAE * dAE ∧ dAE * dAE ≤ 37249 := by
-    have : dAE = 191 ∨ dAE = 192 ∨ dAE = 193 := by omega
-    rcases this with rfl | rfl | rfl <;> decide
-  have sDE : 16129 ≤ dDE * dDE ∧ dDE * dDE ≤ 16641 := by
-    have : dDE = 127 ∨ dDE = 128 ∨ dDE = 129 := by omega
-    rcases this with rfl | rfl | rfl <;> decide
-  -- Therefore lhs ≤ 2*4225 + 16641 + 3*16641 - 2*36481 - 16129 = -14077 < 0, so (-lhs) ≥ 14077!
-  have hlhs_neg : 2 * (dAB * dAB) + dBD * dBD + 3 * (dBE * dBE) - 2 * (dAE * dAE) - dDE * dDE ≤ -14077 := by
-    omega
-  -- And rhsFactor ≤ 6*4225 + 3*16641 - 2*36481 = 2311, with 4 * dBE^2 ≤ 66564!
-  have hrhs_ub : 6 * (dAB * dAB) + 3 * (dBD * dBD) - 2 * (dAD * dAD) ≤ 2311 := by
-    omega
-  have h4BE_ub : 4 * (dBE * dBE) ≤ 66564 := by omega
-  have hprod_ub : 4 * (dBE * dBE) * (6 * (dAB * dAB) + 3 * (dBD * dBD) - 2 * (dAD * dAD)) ≤ 66564 * 2311 := by
-    by_cases hrf : 0 ≤ 6 * (dAB * dAB) + 3 * (dBD * dBD) - 2 * (dAD * dAD)
-    · have h1 := Int.mul_le_mul h4BE_ub hrhs_ub hrf (by decide)
-      exact h1
-    · have hneg : 4 * (dBE * dBE) * (6 * (dAB * dAB) + 3 * (dBD * dBD) - 2 * (dAD * dAD)) ≤ 0 :=
-        Int.mul_nonpos_of_nonneg_of_nonpos (by omega) (by omega)
-      omega
-  have hlhs_sq_lb : 14077 * 14077 ≤
-      (2 * (dAB * dAB) + dBD * dBD + 3 * (dBE * dBE) - 2 * (dAE * dAE) - dDE * dDE) *
-      (2 * (dAB * dAB) + dBD * dBD + 3 * (dBE * dBE) - 2 * (dAE * dAE) - dDE * dDE) := by
-    let L := 2 * (dAB * dAB) + dBD * dBD + 3 * (dBE * dBE) - 2 * (dAE * dAE) - dDE * dDE
-    have hpos : 14077 ≤ -L := by omega
-    have heq : L * L = (-L) * (-L) := by simp [Int.neg_mul, Int.mul_neg]
-    rw [heq]
-    exact Int.mul_le_mul hpos hpos (by decide) (by omega)
-  omega
+    4 * (dBE * dBE) * rhsFactor < lhs * lhs :=
+  bbr_cauchy_schwarz_euclidean_separation_320_ring intOrderedCommRing
+    dAB dBD dAD dBE dAE dDE hAB hBD hAD hBE hAE hDE
 
 /-- **Explicit 5-Leg Separating Pair Witness on `B_br` (`j = 5`, `m = 2^25 = 33,554,432`):**
     Verifies the exact integer evaluations `F^θ(S) = 2,207,619,485,697 > 2,207,619,485,696 = F^θ(T)`
