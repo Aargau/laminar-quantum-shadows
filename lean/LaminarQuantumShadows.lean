@@ -1,10 +1,12 @@
-/-
+module
+
+/-!
   LaminarQuantumShadows.lean
   Companion zero-import Lean 4.37.1 (`Init` only, `0 sorry`, `0 native_decide`) formalization for:
-    "Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut Covering
-     for Laminar Quantum Functionals" (Justin Bronder, December 31, 2026).
+    "Wire-Shadow Dichotomies, All-Weight Modular Separation, and Arbitrary Laminar Arithmetic
+     Covering for Quantum Functionals" (Justin Bronder, January 1, 2027, v2).
 
-  Formalized Theorems:
+  Formalized Theorems (28 declarations, audited via `#guard_msgs in #print axioms`):
     1. General k-leg 1D tour width inequality (`closed_k_tour_ge_two_width`), list-reversal path
        invariance (`pathLen_reverse`), and the **2-Tour Subtraction Cancellation Identity**
        (`two_tour_subtraction_cancellation`, `two_tour_eq_reduces_to_boundary_quartet`) across
@@ -16,20 +18,33 @@
        the **axiom-free Division-Free Radon Two-Crossing-Diagonals Impossibility Theorem**
        (`radon_two_crossing_diagonals_impossible`) over any `OrderedNormedSpace` (with concrete
        inhabited witness `intNormedSpace`).
-    3. Path-tree isometric 1D embedding (`path_tree_isometric_1d_embedding`,
-       `path_tree_progressive_return_tour_eq_two_sum`) vs. strict impossibility of 1D isometric
-       embedding for any branched quartet (`branched_quartet_not_1d_embeddable`) and `B_4^max`
-       dual length-2 tours + strict triangle slacks (`b4max_tours_and_strict_triangles`).
+    3. Path-tree isometric 1D embedding (`path_tree_isometric_1d_embedding`) vs. strict
+       impossibility of 1D isometric embedding for any branched quartet
+       (`branched_quartet_not_1d_embeddable`) and `B_4^max` dual length-2 tours + strict triangle
+       slacks (`b4max_tours_and_strict_triangles`).
     4. Exact algebraic & rational certificates for:
        - the `B`-shifted quadratic gadget (`b_shifted_quadratic_gadget_identity`,
+         `b_shifted_zero_shadow_edge_invariant`, `b_shifted_half_int_rounding_separates_ring`,
          `b_shifted_half_int_rounding_separates`),
        - the sharp `1/10` quartet-excess separation of `B_br` from all 1-internal-cut families
          in Eto's class `C` (`bbr_one_tenth_dual_certificate`),
        - the `> 1/320` Cauchy-Schwarz separation of `B_br` from all 5-point Euclidean metrics
-         (`bbr_cauchy_schwarz_euclidean_separation_320`), and
+         (`bbr_cauchy_schwarz_euclidean_separation_320_ring`,
+          `bbr_cauchy_schwarz_euclidean_separation_320`), and
        - the explicit `m = 2^25` integral 5-tensor separating pair on `B_br`
          (`bbr_explicit_separating_pair_m_2_pow_25`).
+    5. **Subspace-Adapted Complement Splitting & Nested Laminar Peeling (v2):**
+       - Axiom-free two-sided factorization `A ∘ F = F ∘ B` for any `X`-invariant operator `A`
+         (`adapted_complement_two_sided_factorization`),
+       - Simultaneous `X`-invariance and two-sided factorization of both `p` and `id - p`
+         (`adapted_projector_and_complement_preserve_image`),
+       - Postorder telescoping & annihilation invariance (`adapted_postorder_telescoping_and_annihilation`),
+       - Bottom-up laminar tree `ℓ^1`-norm bound `d^((L+1)*n)` (`laminar_norm_bound_induction`), and
+       - Exact `2 × 2 × 3 × 3` kernel-verified adapted vs. unadapted projector comparison
+         (`nested_2x2x3x3_adapted_vs_unadapted_witness`).
 -/
+
+@[expose] public section
 
 namespace LaminarQuantumShadows
 
@@ -1177,5 +1192,205 @@ theorem bbr_explicit_separating_pair_m_2_pow_25 :
   -- Wait: (32^15)^4 = 32^60 (still 60 vs 64)! Instead: 32^31 < 31^32? No, (31/32)^32 ≈ e^(-1) ≈ 0.367 > 1/32 -> YES, 32^31 < 31^32!
   -- And squaring 32^31 < 31^32 gives 32^62 < 31^64? Close! Directly `decide` on `(32:Nat)^63 < (31:Nat)^64` uses GMP `Nat` in < 1ms!
   decide
+
+/-! ## Section 5: Subspace-Adapted Complement Splitting & Nested Laminar Peeling (v2) -/
+
+/-- **Axiom-Free Two-Sided Factorization Lemma:**
+    If `F : U → W` has image contained in `X : W → Prop`, `A : W → W` preserves `X`, and
+    `σ : W → U` is a right inverse of `F` on `X` (`∀ w, X w → F (σ w) = w`), then
+    `B u := σ (A (F u))` satisfies the exact two-sided identity `A (F u) = F (B u)` for all `u`.
+    Because `A ∘ F = F ∘ B`, applying `A` on the `S`-side of a tensor equals applying `B^⊤`
+    on the `S^c`-side, guaranteeing simultaneous rank non-expansion across every strict descendant
+    cut `D ⊂ S` as well as every disjoint or ancestor cut. Depends on ZERO axioms. -/
+theorem adapted_complement_two_sided_factorization {U W : Type}
+    (F : U → W) (A : W → W) (X : W → Prop) (σ : W → U)
+    (hIm : ∀ u, X (F u))
+    (hInv : ∀ w, X w → X (A w))
+    (hSec : ∀ w, X w → F (σ w) = w) :
+    ∀ u, A (F u) = F (σ (A (F u))) := by
+  intro u
+  exact (hSec (A (F u)) (hInv (F u) (hIm u))).symm
+
+/-- **Simultaneous Factorization for Both `p` and `id - p`:**
+    Whenever `p : W → W` preserves `X` and `X` is closed under subtraction `subW`, BOTH `p` and
+    its complementary projector `q w := subW w (p w)` preserve `X` and therefore BOTH satisfy
+    exact two-sided factorizations `p (F u) = F (σ (p (F u)))` and
+    `q (F u) = F (σ (q (F u)))`. Depends on ZERO axioms. -/
+theorem adapted_projector_and_complement_preserve_image {U W : Type}
+    (subW : W → W → W) (F : U → W) (p : W → W) (X : W → Prop) (σ : W → U)
+    (hIm : ∀ u, X (F u))
+    (hSub : ∀ w₁ w₂, X w₁ → X w₂ → X (subW w₁ w₂))
+    (hpInv : ∀ w, X w → X (p w))
+    (hSec : ∀ w, X w → F (σ w) = w) :
+    (∀ u, p (F u) = F (σ (p (F u)))) ∧
+    (∀ u, subW (F u) (p (F u)) = F (σ (subW (F u) (p (F u))))) := by
+  refine ⟨adapted_complement_two_sided_factorization F p X σ hIm hpInv hSec, ?_⟩
+  exact adapted_complement_two_sided_factorization F (fun w => subW w (p w)) X σ hIm
+    (fun w hw => hSub w (p w) hw (hpInv w hw)) hSec
+
+/-- Sequential postorder peeling over an additive abelian group `(T, zero, add, sub)`. -/
+def postorderPeel {T : Type} (subT : T → T → T) : List (T → T) → T → List T × T
+  | [], r => ([], r)
+  | P :: Ps, r =>
+      let t := P r
+      let r' := subT r t
+      let (ts, rFin) := postorderPeel subT Ps r'
+      (t :: ts, rFin)
+
+def listFoldAdd {T : Type} (zeroT : T) (addT : T → T → T) : List T → T
+  | [] => zeroT
+  | t :: ts => addT t (listFoldAdd zeroT addT ts)
+
+/-- **Axiom-Free Postorder Telescoping & Annihilation Invariance:**
+    For any finite sequence of (not necessarily commuting!) node projectors `Ps` peeled from an
+    initial remainder `r₀`:
+    (i)  `r₀ = (∑ t ∈ ts, t) + rFin` telescopes identically;
+    (ii) if an additive test functional `φ` annihilates `r₀` and every peeled term `t ∈ ts`,
+         then `φ` annihilates the final remainder `rFin`. Depends on ZERO axioms. -/
+theorem adapted_postorder_telescoping_and_annihilation {T R : Type}
+    (zeroT : T) (addT subT : T → T → T)
+    (addT_zero : ∀ x, addT zeroT x = x)
+    (addT_assoc : ∀ x y z, addT (addT x y) z = addT x (addT y z))
+    (add_sub_cancel : ∀ x y, addT y (subT x y) = x)
+    (zeroR : R) (subR : R → R → R)
+    (subR_zero : subR zeroR zeroR = zeroR)
+    (φ : T → R) (hφ_sub : ∀ x y, φ (subT x y) = subR (φ x) (φ y)) :
+    ∀ (Ps : List (T → T)) (r₀ : T),
+      let res := postorderPeel subT Ps r₀
+      addT (listFoldAdd zeroT addT res.1) res.2 = r₀ ∧
+      (φ r₀ = zeroR → (∀ t ∈ res.1, φ t = zeroR) → φ res.2 = zeroR)
+  | [], r₀ => by
+      refine ⟨addT_zero r₀, fun h0 _ => h0⟩
+  | P :: Ps, r₀ => by
+      dsimp only [postorderPeel, listFoldAdd]
+      have ih := adapted_postorder_telescoping_and_annihilation
+        zeroT addT subT addT_zero addT_assoc add_sub_cancel
+        zeroR subR subR_zero φ hφ_sub Ps (subT r₀ (P r₀))
+      constructor
+      · rw [addT_assoc, ih.1, add_sub_cancel]
+      · intro h0 hall
+        have hP : φ (P r₀) = zeroR := hall (P r₀) (List.Mem.head _)
+        have hr' : φ (subT r₀ (P r₀)) = zeroR := by
+          rw [hφ_sub, h0, hP, subR_zero]
+        exact ih.2 hr' (fun t ht => hall t (List.Mem.tail _ ht))
+
+/-- **Exact Bottom-Up Laminar Tree `ℓ¹`-Norm Invariant:**
+    If each child `C_i` of an internal node `S` carries leg-dimension product `d_{C_i}`, internal
+    descendant count `L_{C_i}`, and basis norm `norm_i ≤ d_{C_i}^n * d^(L_{C_i} * n)`, then:
+    (i)  every product basis vector has norm `∏ norm_i ≤ (∏ d_{C_i})^n * d^((∑ L_{C_i}) * n)`,
+    (ii) multiplying by `D_S ≤ d^n` gives `d^n * ∏ norm_i ≤ (∏ d_{C_i})^n * d^((1 + ∑ L_{C_i}) * n)`,
+    preserving `‖y‖₁ ≤ d_S^n * d^(L_S * n) ≤ d^((L + 1) * n)` identically across any laminar tree. -/
+theorem laminar_norm_bound_induction (d n : Nat) :
+    ∀ (d_children L_children norms : List Nat),
+      d_children.length = norms.length →
+      L_children.length = norms.length →
+      (∀ i, (hi : i < norms.length) →
+        norms[i] ≤ (d_children.getD i 1) ^ n * d ^ ((L_children.getD i 0) * n)) →
+      norms.foldl (· * ·) 1 ≤ (d_children.foldl (· * ·) 1) ^ n * d ^ ((L_children.foldl (· + ·) 0) * n) ∧
+      d ^ n * norms.foldl (· * ·) 1 ≤
+        (d_children.foldl (· * ·) 1) ^ n * d ^ ((1 + L_children.foldl (· + ·) 0) * n) := by
+  have fold_add_shift : ∀ (xs : List Nat) (init : Nat),
+      xs.foldl (· + ·) init = init + xs.foldl (· + ·) 0 := by
+    intro xs; induction xs with
+    | nil => intro init; simp
+    | cons x xs ih =>
+        intro init
+        simp only [List.foldl_cons, Nat.zero_add]
+        rw [ih (init + x), ih x]
+        omega
+  have fold_mul_shift : ∀ (xs : List Nat) (init : Nat),
+      xs.foldl (· * ·) init = init * xs.foldl (· * ·) 1 := by
+    intro xs; induction xs with
+    | nil => intro init; simp
+    | cons x xs ih =>
+        intro init
+        simp only [List.foldl_cons, Nat.one_mul]
+        rw [ih (init * x), ih x, Nat.mul_assoc]
+  have step_prod : ∀ (d_children L_children norms : List Nat),
+      d_children.length = norms.length →
+      L_children.length = norms.length →
+      (∀ i, (hi : i < norms.length) →
+        norms[i] ≤ (d_children.getD i 1) ^ n * d ^ ((L_children.getD i 0) * n)) →
+      norms.foldl (· * ·) 1 ≤
+        (d_children.foldl (· * ·) 1) ^ n * d ^ ((L_children.foldl (· + ·) 0) * n) := by
+    intro d_children
+    induction d_children with
+    | nil =>
+        intro L_children norms hd hL _
+        cases norms with
+        | nil =>
+            cases L_children with
+            | nil => simp
+            | cons _ _ => simp at hL
+        | cons _ _ => simp at hd
+    | cons dc dcs ih =>
+        intro L_children norms hd hL hbound
+        cases norms with
+        | nil => simp at hd
+        | cons v vs =>
+            cases L_children with
+            | nil => simp at hL
+            | cons lc lcs =>
+                simp only [List.length_cons] at hd hL
+                have hv : v ≤ dc ^ n * d ^ (lc * n) := by
+                  have := hbound 0 (Nat.zero_lt_succ _)
+                  simpa using this
+                have hvs := ih lcs vs (by omega) (by omega) (fun i hi => by
+                  have := hbound (i + 1) (Nat.succ_lt_succ hi)
+                  simpa using this)
+                simp only [List.foldl_cons, Nat.one_mul, Nat.zero_add]
+                rw [fold_mul_shift vs v, fold_mul_shift dcs dc, fold_add_shift lcs lc]
+                have hmul := Nat.mul_le_mul hv hvs
+                have hrhs :
+                    (dc ^ n * d ^ (lc * n)) * ((dcs.foldl (· * ·) 1) ^ n * d ^ ((lcs.foldl (· + ·) 0) * n)) =
+                    (dc * dcs.foldl (· * ·) 1) ^ n * d ^ ((lc + lcs.foldl (· + ·) 0) * n) := by
+                  rw [Nat.mul_pow, Nat.add_mul, Nat.pow_add]
+                  have hc1 : dc ^ n * d ^ (lc * n) * ((dcs.foldl (· * ·) 1) ^ n * d ^ (lcs.foldl (· + ·) 0 * n)) =
+                             (dc ^ n * (dcs.foldl (· * ·) 1) ^ n) * (d ^ (lc * n) * d ^ (lcs.foldl (· + ·) 0 * n)) := by
+                    simp only [Nat.mul_assoc]
+                    congr 1
+                    rw [← Nat.mul_assoc (d ^ (lc * n)), Nat.mul_comm (d ^ (lc * n)) ((dcs.foldl (· * ·) 1) ^ n),
+                        Nat.mul_assoc]
+                  exact hc1
+                rwa [hrhs] at hmul
+  intro d_children L_children norms hd hL hbound
+  have h1 := step_prod d_children L_children norms hd hL hbound
+  refine ⟨h1, ?_⟩
+  have h2 := Nat.mul_le_mul_left (d ^ n) h1
+  have hrhs2 :
+      d ^ n * ((d_children.foldl (· * ·) 1) ^ n * d ^ ((L_children.foldl (· + ·) 0) * n)) =
+      (d_children.foldl (· * ·) 1) ^ n * d ^ ((1 + L_children.foldl (· + ·) 0) * n) := by
+    rw [Nat.add_mul, Nat.one_mul, Nat.pow_add, ← Nat.mul_assoc,
+        Nat.mul_comm (d ^ n) ((d_children.foldl (· * ·) 1) ^ n), Nat.mul_assoc]
+  rwa [hrhs2] at h2
+
+/-- **Kernel-Verified `2 × 2 × 3 × 3` Adapted vs. Unadapted Projector Witness:**
+    On `x = e_{00}⊗(e_{00}+e_{11}) + e_{11}⊗e_{22}` (`F : ℤ³ → ℤ¹²` sending `(u₀, u₁, u₂)` to
+    `u₀ e₀ + u₁ e₁ + u₂ e₁₁`), both `pUnadapt` (duals `(0, 1, 11)`) and `pAdapt` (duals `(0, 4, 8)`)
+    are idempotent projectors onto the exact same 3D subspace `Z = span{e₀, e₁+e₄, e₁₁+e₈}`.
+    Yet `pUnadapt` leaves `X = im(F)` (sending `e₁ ↦ e₁ + e₄`), whereas `pAdapt` satisfies the
+    exact two-sided factorization `pAdapt(F u) = F (u₀, 0, 0)` and
+    `(id - pAdapt)(F u) = F (0, u₁, u₂)`, preserving `AB`-flattening rank `≤ 2` on both pieces! -/
+theorem nested_2x2x3x3_adapted_vs_unadapted_witness :
+    let F : (Int × Int × Int) → (Fin 12 → Int) := fun (u0, u1, u2) i =>
+      if i.val == 0 then u0 else if i.val == 1 then u1 else if i.val == 11 then u2 else 0
+    let z0 : Fin 12 → Int := fun i => if i.val == 0 then 1 else 0
+    let z1 : Fin 12 → Int := fun i => if i.val == 1 || i.val == 4 then 1 else 0
+    let z2 : Fin 12 → Int := fun i => if i.val == 11 || i.val == 8 then 1 else 0
+    let pUnadapt : (Fin 12 → Int) → (Fin 12 → Int) := fun v i =>
+      v ⟨0, by decide⟩ * z0 i + v ⟨1, by decide⟩ * z1 i + v ⟨11, by decide⟩ * z2 i
+    let pAdapt : (Fin 12 → Int) → (Fin 12 → Int) := fun v i =>
+      v ⟨0, by decide⟩ * z0 i + v ⟨4, by decide⟩ * z1 i + v ⟨8, by decide⟩ * z2 i
+    (∀ i : Fin 12, pUnadapt z0 i = z0 i ∧ pUnadapt z1 i = z1 i ∧ pUnadapt z2 i = z2 i) ∧
+    (∀ i : Fin 12, pAdapt z0 i = z0 i ∧ pAdapt z1 i = z1 i ∧ pAdapt z2 i = z2 i) ∧
+    (pUnadapt (F (0, 1, 0)) ⟨4, by decide⟩ = 1) ∧
+    (∀ u0 u1 u2 : Int, ∀ i : Fin 12,
+      pAdapt (F (u0, u1, u2)) i = F (u0, 0, 0) i ∧
+      (F (u0, u1, u2) i - pAdapt (F (u0, u1, u2)) i) = F (0, u1, u2) i) := by
+  refine ⟨by decide, by decide, by decide, ?_⟩
+  intro u0 u1 u2 ⟨k, hk⟩
+  match k with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 => simp <;> omega
+  | _ + 12 => omega
 
 end LaminarQuantumShadows

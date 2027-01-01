@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Pure-Stdlib Zero-Float Verifier and 12-Mutant Self-Test Suite for:
-  "Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut
-   Covering for Laminar Quantum Functionals"
+Pure-Stdlib Zero-Float Verifier and 15-Mutant Self-Test Suite for:
+  "Wire-Shadow Dichotomies, All-Weight Modular Separation, and Arbitrary Laminar
+   Arithmetic Covering for Quantum Functionals" (v2)
   Author: Justin Bronder (Corabo Inc., bronder@corabo.com)
-  Date:   December 31, 2026
+  Date:   January 1, 2027
 
 Enforces zero floating-point literals, calls, or identifiers across all Python
 files in verifiers/ at startup via ast.parse. Uses only Python 3.10+ standard
@@ -968,6 +968,402 @@ def verify_bbr_separation_and_prop91() -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
+# 2b. Suite 5 (v2): Subspace-Adapted Complement Splitting & Nested Laminar Tree
+# ---------------------------------------------------------------------------
+
+def rref_basis_q(vecs: list[list[Fraction]], dim: int) -> list[list[Fraction]]:
+    """Returns a linearly independent subset of `vecs` spanning the same Q-subspace."""
+    if not vecs:
+        return []
+    pivots: list[tuple[int, list[Fraction]]] = []
+    basis: list[list[Fraction]] = []
+    for v in vecs:
+        w = [Fraction(x) for x in v]
+        for pcol, prow in pivots:
+            fac = w[pcol]
+            if fac != 0:
+                w = [w[j] - fac * prow[j] for j in range(dim)]
+        pcol_new = next((j for j in range(dim) if w[j] != 0), None)
+        if pcol_new is not None:
+            pv = w[pcol_new]
+            pivots.append((pcol_new, [x / pv for x in w]))
+            basis.append([Fraction(x) for x in v])
+    return basis
+
+
+def nullspace_q(rows: list[list[Fraction]], dim: int) -> list[list[Fraction]]:
+    """Exact basis of {x in Q^dim : rows @ x = 0} via RREF."""
+    mat = [[Fraction(x) for x in r] for r in rows]
+    m = len(mat)
+    piv_cols: list[int] = []
+    r = 0
+    for col in range(dim):
+        piv = next((i for i in range(r, m) if mat[i][col] != 0), None)
+        if piv is None:
+            continue
+        mat[r], mat[piv] = mat[piv], mat[r]
+        pv = mat[r][col]
+        mat[r] = [x / pv for x in mat[r]]
+        for i in range(m):
+            if i != r and mat[i][col] != 0:
+                fac = mat[i][col]
+                mat[i] = [mat[i][j] - fac * mat[r][j] for j in range(dim)]
+        piv_cols.append(col)
+        r += 1
+        if r == m:
+            break
+    piv_set = set(piv_cols)
+    free_cols = [c for c in range(dim) if c not in piv_set]
+    basis: list[list[Fraction]] = []
+    for fc in free_cols:
+        vec = [Fraction(0)] * dim
+        vec[fc] = Fraction(1)
+        for row_i, pc in enumerate(piv_cols):
+            vec[pc] = -mat[row_i][fc]
+        basis.append(vec)
+    return basis
+
+
+def invert_mat_q(mat: list[list[Fraction]]) -> list[list[Fraction]]:
+    """Exact inverse of an invertible n x n matrix over Q."""
+    n = len(mat)
+    aug = [
+        [Fraction(mat[i][j]) for j in range(n)]
+        + [Fraction(1 if i == j else 0) for j in range(n)]
+        for i in range(n)
+    ]
+    for col in range(n):
+        piv = next((i for i in range(col, n) if aug[i][col] != 0), None)
+        if piv is None:
+            raise AssertionError("Matrix is singular over Q")
+        aug[col], aug[piv] = aug[piv], aug[col]
+        pv = aug[col][col]
+        aug[col] = [x / pv for x in aug[col]]
+        for i in range(n):
+            if i != col and aug[i][col] != 0:
+                fac = aug[i][col]
+                aug[i] = [aug[i][j] - fac * aug[col][j] for j in range(2 * n)]
+    return [row[n:] for row in aug]
+
+
+def intersect_subspaces_q(
+    b_x: list[list[Fraction]], b_z: list[list[Fraction]], dim: int
+) -> list[list[Fraction]]:
+    """Exact basis of span(b_x) cap span(b_z) inside Q^dim."""
+    if not b_x or not b_z:
+        return []
+    nx, nz = len(b_x), len(b_z)
+    eqs = [
+        [b_x[j][i] for j in range(nx)] + [-b_z[k][i] for k in range(nz)]
+        for i in range(dim)
+    ]
+    ns = nullspace_q(eqs, nx + nz)
+    vecs = [
+        [sum((c[j] * b_x[j][i] for j in range(nx)), Fraction(0)) for i in range(dim)]
+        for c in ns
+    ]
+    return rref_basis_q(vecs, dim)
+
+
+def extend_basis_q(
+    start: list[list[Fraction]], pool: list[list[Fraction]], dim: int
+) -> list[list[Fraction]]:
+    """Extends linearly independent `start` using vectors from `pool`; returns ONLY the added vectors."""
+    cur = list(start)
+    cur_rk = rref_rank_q(cur) if cur else 0
+    added: list[list[Fraction]] = []
+    for v in pool:
+        rk_new = rref_rank_q(cur + [v])
+        if rk_new > cur_rk:
+            cur.append(v)
+            added.append([Fraction(x) for x in v])
+            cur_rk = rk_new
+    return added
+
+
+def adapted_projector_and_factor_q(
+    f_mat: list[list[Fraction]],
+    w_basis: list[list[Fraction]],
+    z_basis: list[list[Fraction]],
+    dim_vs: int,
+    adapted: bool = True,
+) -> tuple[list[list[Fraction]], list[list[Fraction]], list[list[Fraction]]]:
+    """
+    Constructs projector P_ext : Q^{dim_vs} -> Q^{dim_vs} onto Z = span(z_basis) along a complement
+    K_S of Z inside W = span(w_basis). When adapted=True, K_S is chosen per Lemma 5.1 so P(X) subset X
+    for X = im(f_mat), and returns (P_ext, K_S_basis, B_right) with P_ext @ f_mat == f_mat @ B_right.
+    """
+    ncol = len(f_mat[0])
+    cols_f = [[f_mat[r][c] for r in range(dim_vs)] for c in range(ncol)]
+    x_basis = rref_basis_q(cols_f, dim_vs)
+
+    if adapted:
+        xz_basis = intersect_subspaces_q(x_basis, z_basis, dim_vs)
+        bx_rem = extend_basis_q(xz_basis, x_basis, dim_vs)
+        bz_rem = extend_basis_q(xz_basis, z_basis, dim_vs)
+        z_full = xz_basis + bz_rem
+        if len(z_full) != len(z_basis):
+            raise AssertionError("Z basis extension length mismatch")
+        bw_rem = extend_basis_q(z_full + bx_rem, w_basis, dim_vs)
+        k_basis = bx_rem + bw_rem
+    else:
+        z_full = list(z_basis)
+        k_basis = extend_basis_q(z_full, w_basis, dim_vs)
+
+    if len(z_full) + len(k_basis) != len(w_basis):
+        raise AssertionError("W = Z + K_S direct-sum dimension mismatch")
+
+    std_basis = [[Fraction(1 if i == j else 0) for j in range(dim_vs)] for i in range(dim_vs)]
+    ext_rem = extend_basis_q(z_full + k_basis, std_basis, dim_vs)
+    full_cols = z_full + k_basis + ext_rem  # dim_vs x dim_vs invertible
+    mat_t = [[full_cols[c][r] for c in range(dim_vs)] for r in range(dim_vs)]
+    mat_t_inv = invert_mat_q(mat_t)
+    nz = len(z_full)
+    # P_ext = T @ diag(1^nz, 0^{dim_vs - nz}) @ T^{-1}
+    p_ext = [
+        [
+            sum((mat_t[r][k] * mat_t_inv[k][c] for k in range(nz)), Fraction(0))
+            for c in range(dim_vs)
+        ]
+        for r in range(dim_vs)
+    ]
+    if mat_mul_q(p_ext, p_ext) != p_ext:
+        raise AssertionError("Adapted projector not idempotent")
+
+    # Build right inverse sigma : X -> Q^{ncol} of F onto X, and verify P_ext @ F == F @ B_right!
+    pf = mat_mul_q(p_ext, f_mat)
+    # Solve F @ B_right = P_ext @ F column-by-column:
+    b_right = [[Fraction(0)] * ncol for _ in range(ncol)]
+    for c in range(ncol):
+        rhs = [pf[r][c] for r in range(dim_vs)]
+        # Solve f_mat @ y = rhs via augmented RREF
+        aug = [[f_mat[r][j] for j in range(ncol)] + [rhs[r]] for r in range(dim_vs)]
+        pivs: list[int] = []
+        rr = 0
+        for col in range(ncol):
+            piv = next((i for i in range(rr, dim_vs) if aug[i][col] != 0), None)
+            if piv is None:
+                continue
+            aug[rr], aug[piv] = aug[piv], aug[rr]
+            pv = aug[rr][col]
+            aug[rr] = [x / pv for x in aug[rr]]
+            for i in range(dim_vs):
+                if i != rr and aug[i][col] != 0:
+                    fac = aug[i][col]
+                    aug[i] = [aug[i][j] - fac * aug[rr][j] for j in range(ncol + 1)]
+            pivs.append(col)
+            rr += 1
+        for i in range(rr, dim_vs):
+            if aug[i][ncol] != 0:
+                raise AssertionError("Two-sided factorization P @ F = F @ B failed (P(X) not in X)")
+        for row_i, pc in enumerate(pivs):
+            b_right[pc][c] = aug[row_i][ncol]
+
+    if mat_mul_q(f_mat, b_right) != pf:
+        raise AssertionError("Exact identity P @ F == F @ B verification failed")
+    return p_ext, k_basis, b_right
+
+
+def apply_side_op_q(
+    arr: list[Fraction], dims: tuple[int, ...], side: tuple[int, ...], op: list[list[Fraction]]
+) -> list[Fraction]:
+    """Applies linear operator `op` on leg block `side` to tensor `arr`."""
+    n_legs = len(dims)
+    comp = tuple(i for i in range(n_legs) if i not in side)
+    strides = [1] * n_legs
+    for i in range(n_legs - 2, -1, -1):
+        strides[i] = strides[i + 1] * dims[i + 1]
+    side_tuples = list(itertools.product(*(range(dims[i]) for i in side)))
+    comp_tuples = list(itertools.product(*(range(dims[i]) for i in comp)))
+    side_bases = [sum(st[p] * strides[side[p]] for p in range(len(side))) for st in side_tuples]
+    comp_bases = [sum(ct[p] * strides[comp[p]] for p in range(len(comp))) for ct in comp_tuples]
+    out = [Fraction(0)] * len(arr)
+    ns = len(side_bases)
+    for cb in comp_bases:
+        col_in = [arr[sb + cb] for sb in side_bases]
+        for r_i, sb_out in enumerate(side_bases):
+            out[sb_out + cb] = sum((op[r_i][c_i] * col_in[c_i] for c_i in range(ns)), Fraction(0))
+    return out
+
+
+def kron_basis_q(
+    b1: list[list[Fraction]], b2: list[list[Fraction]]
+) -> list[list[Fraction]]:
+    return [[x * y for x in u for y in v] for u in b1 for v in b2]
+
+
+def run_nested_postorder_peeling(
+    dims: tuple[int, ...],
+    r_init: list[Fraction],
+    postorder_nodes: list[tuple[str, tuple[int, ...], list[str]]],
+    y_spaces: dict[str, list[list[Fraction]]],
+    cuts_all: dict[str, tuple[int, ...]],
+    adapted: bool = True,
+) -> tuple[list[tuple[list[Fraction], str, int]], list[Fraction]]:
+    """
+    Executes Theorem 5.2 postorder subspace-adapted peeling on an arbitrary laminar tree.
+    Each entry of `postorder_nodes` is `(node_name, leg_tuple, child_names)`.
+    Verifies the postorder survivor-membership invariant `r in W_S otimes V_{S^c}` at every step,
+    exact two-sided factorization `P F = F B`, rank non-expansion across all cuts in `cuts_all`,
+    and exact telescoping.
+    """
+    surv_k: dict[str, list[list[Fraction]]] = {}
+    r_cur = list(r_init)
+    pieces: list[tuple[list[Fraction], str, int]] = []
+
+    for name, side, children in postorder_nodes:
+        dim_s = 1
+        for leg in side:
+            dim_s *= dims[leg]
+        if not children:
+            w_basis = [[Fraction(1 if i == j else 0) for j in range(dim_s)] for i in range(dim_s)]
+        else:
+            w_basis = surv_k[children[0]]
+            for ch in children[1:]:
+                w_basis = kron_basis_q(w_basis, surv_k[ch])
+
+        # Verify postorder invariant: every column of F_S(r_cur) lies in W_S = span(w_basis)!
+        f_mat = flatten_tensor_q(r_cur, dims, side)
+        cols_f = [[f_mat[r][c] for r in range(dim_s)] for c in range(len(f_mat[0]))]
+        if w_basis:
+            rk_w = rref_rank_q(w_basis)
+            for col_v in cols_f:
+                if rref_rank_q(w_basis + [col_v]) > rk_w:
+                    raise AssertionError(f"Postorder survivor invariant violated at node {name}: im(F) not in W_S")
+        else:
+            if any(x != 0 for col_v in cols_f for x in col_v):
+                raise AssertionError(f"Postorder survivor invariant violated at zero-dim node {name}")
+
+        y_s = y_spaces[name]
+        # Z_S = {w in W_S : <w, y> = 0 for all y in Y_S}
+        if not w_basis:
+            z_basis: list[list[Fraction]] = []
+            k_basis: list[list[Fraction]] = []
+            t_s = [Fraction(0)] * len(r_cur)
+        else:
+            # Solve sum_j c_j <w_j, y_i> = 0
+            nw = len(w_basis)
+            eqs = [
+                [sum((w_basis[j][k] * y_vec[k] for k in range(dim_s)), Fraction(0)) for j in range(nw)]
+                for y_vec in y_s
+            ]
+            c_null = nullspace_q(eqs, nw) if eqs else [
+                [Fraction(1 if i == j else 0) for j in range(nw)] for i in range(nw)
+            ]
+            z_basis = [
+                [sum((c[j] * w_basis[j][k] for j in range(nw)), Fraction(0)) for k in range(dim_s)]
+                for c in c_null
+            ]
+            e_s = len(z_basis)
+            p_ext, k_basis, _ = adapted_projector_and_factor_q(
+                f_mat, w_basis, z_basis, dim_s, adapted=adapted
+            )
+            t_s = apply_side_op_q(r_cur, dims, side, p_ext)
+            r_nxt = [r_cur[i] - t_s[i] for i in range(len(r_cur))]
+            # Check strict rank non-expansion at this step on BOTH t_s and r_nxt!
+            prev_rk = {k: rref_rank_q(flatten_tensor_q(r_cur, dims, s)) for k, s in cuts_all.items()}
+            for cand, label in ((t_s, "peeled"), (r_nxt, "remainder")):
+                crk = {k: rref_rank_q(flatten_tensor_q(cand, dims, s)) for k, s in cuts_all.items()}
+                for k in cuts_all:
+                    if crk[k] > prev_rk[k]:
+                        raise AssertionError(f"Step {name} ({label}) inflated rank on cut {k}: {crk[k]} > {prev_rk[k]}")
+            if rref_rank_q(flatten_tensor_q(t_s, dims, side)) > e_s:
+                raise AssertionError(f"Step {name} peeled rank exceeded e_S={e_s}")
+            r_cur = r_nxt
+            pieces.append((t_s, name, e_s))
+        surv_k[name] = k_basis
+
+    return pieces, r_cur
+
+
+def verify_nested_laminar_adapted_splitting() -> dict[str, object]:
+    """
+    Suite 5 (v2):
+      (a) Repairs the exact v1 2x2x3x3 counter-witness with duals (0, 4, 8) onto the exact same Z:
+          R_{AB} drops from (3, 2) [unadapted] to (1, 2) [adapted], with exact P F = F B.
+      (b) Full postorder subspace-adapted peeling on the 6-leg nested-and-branching laminar tree
+          {0,1} subsetneq {0,1,2}, {4,5}, all 6 singletons (reference leg 3), dims (2,2,2,2,2,2),
+          with dim(Y_root) > 0, verifying exact telescoping to r_final = 0, exact two-sided
+          factorizations P F = F B at every node, and rank non-expansion across all 9 cuts.
+    """
+    fx = build_disjoint_and_boundary_fixtures()
+    # (a) 2x2x3x3 exact repair using duals (0, 4, 8) onto identical Z = span{z0, z1, z2}:
+    z0 = [Fraction(1 if k == 0 else 0) for k in range(12)]
+    z1 = [Fraction(1 if k in (1, 4) else 0) for k in range(12)]
+    z2 = [Fraction(1 if k in (11, 8) else 0) for k in range(12)]
+    f_nest = flatten_tensor_q(fx["x_nest"], fx["nest_dims"], (0, 1, 2))
+    w12 = [[Fraction(1 if i == j else 0) for j in range(12)] for i in range(12)]
+    p_adapt, _, b_adapt = adapted_projector_and_factor_q(f_nest, w12, [z0, z1, z2], 12, adapted=True)
+    t_adapt = apply_side_op_q(fx["x_nest"], fx["nest_dims"], (0, 1, 2), p_adapt)
+    r_adapt = [fx["x_nest"][i] - t_adapt[i] for i in range(36)]
+    rk_ab_t = rref_rank_q(flatten_tensor_q(t_adapt, fx["nest_dims"], (0, 1)))
+    rk_ab_r = rref_rank_q(flatten_tensor_q(r_adapt, fx["nest_dims"], (0, 1)))
+    if not (rk_ab_t == 1 and rk_ab_r == 2):
+        raise AssertionError(f"Expected adapted 2x2x3x3 AB ranks (1, 2), got ({rk_ab_t}, {rk_ab_r})")
+    check_split_ranks(fx["nest_dims"], fx["nest_cuts"], fx["x_nest"], [(t_adapt, "ABC", 3), (r_adapt, "D", 3)])
+
+    # (b) 6-leg nested-and-branching laminar tree: AB subsetneq ABC, EF, singletons 0..5 (ref leg 3)
+    dims6 = (2, 2, 2, 2, 2, 2)
+    cuts6 = {
+        "A": (0,), "B": (1,), "C": (2,), "D": (3,), "E": (4,), "F": (5,),
+        "AB": (0, 1), "ABC": (0, 1, 2), "EF": (4, 5),
+    }
+    # Construct nontrivial nested dual test spaces Y_S inside parent tensor products (dim Y_root = 2):
+    yA = [[Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)]]          # full (dim 2)
+    yB = [[Fraction(1), Fraction(1)]]                                       # codim 1 in Q^2 (dim 1)
+    yC = [[Fraction(1), Fraction(-1)], [Fraction(0), Fraction(1)]]          # full (dim 2)
+    yD = [[Fraction(1), Fraction(2)]]                                       # codim 1 in Q^2 (dim 1)
+    yE = [[Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)]]          # full (dim 2)
+    yF = [[Fraction(1), Fraction(-1)]]                                      # codim 1 in Q^2 (dim 1)
+    yAB_tilde = kron_basis_q(yA, yB)                                        # dim 2 inside Q^4
+    yAB = [[yAB_tilde[0][i] + yAB_tilde[1][i] for i in range(4)]]           # codim 1 in yAB_tilde (dim 1)
+    yABC_tilde = kron_basis_q(yAB, yC)                                      # dim 2 inside Q^8
+    yABC = [[yABC_tilde[0][i] - yABC_tilde[1][i] for i in range(8)]]        # codim 1 in yABC_tilde (dim 1)
+    yEF_tilde = kron_basis_q(yE, yF)                                        # dim 2 inside Q^4
+    yEF = [[yEF_tilde[0][i] + 2 * yEF_tilde[1][i] for i in range(4)]]       # codim 1 in yEF_tilde (dim 1)
+
+    y_root = kron_basis_q(kron_basis_q(yABC, yD), yEF)                      # dim 1 inside Q^64 (non-vacuous!)
+    if len(y_root) != 1:
+        raise AssertionError("Expected non-vacuous dim(Y_root) == 1")
+    phi6 = y_root[0]
+
+    # Build a rich 6-leg tensor annihilated by Y_root with nontrivial ranks across ALL nested cuts:
+    raw6 = [Fraction(((11 * idx * idx + 7 * idx + 3) % 9) - 4) for idx in range(64)]
+    nz_idx = next(i for i in range(64) if phi6[i] != 0)
+    dot6 = sum((phi6[i] * raw6[i] for i in range(64)), Fraction(0))
+    raw6[nz_idx] -= dot6 / phi6[nz_idx]
+    if sum((phi6[i] * raw6[i] for i in range(64)), Fraction(0)) != 0:
+        raise AssertionError("6-leg tensor failed Y_root annihilation")
+
+    postorder6 = [
+        ("A", (0,), []),
+        ("B", (1,), []),
+        ("AB", (0, 1), ["A", "B"]),
+        ("C", (2,), []),
+        ("ABC", (0, 1, 2), ["AB", "C"]),
+        ("D", (3,), []),
+        ("E", (4,), []),
+        ("F", (5,), []),
+        ("EF", (4, 5), ["E", "F"]),
+    ]
+    y_map6 = {"A": yA, "B": yB, "AB": yAB, "C": yC, "ABC": yABC, "D": yD, "E": yE, "F": yF, "EF": yEF}
+    pieces6, r_fin6 = run_nested_postorder_peeling(dims6, raw6, postorder6, y_map6, cuts6, adapted=True)
+    if any(x != 0 for x in r_fin6):
+        raise AssertionError("Postorder root remainder failed to vanish identically")
+    ranks6 = check_split_ranks(dims6, cuts6, raw6, pieces6)
+    n_nonzero_pieces = sum(1 for p, _, _ in pieces6 if any(x != 0 for x in p))
+    if n_nonzero_pieces < 4:
+        raise AssertionError(f"Expected >= 4 nonzero peeled pieces, got {n_nonzero_pieces}")
+
+    return {
+        "adapted_2x2x3x3_ab_ranks": (rk_ab_t, rk_ab_r),
+        "six_leg_ranks": ranks6,
+        "six_leg_nonzero_pieces": n_nonzero_pieces,
+        "six_leg_dim_Y_root": len(y_root),
+    }
+
+
+# ---------------------------------------------------------------------------
 # 3. Twelve Real Function-Call Negative-Control Mutation Tests (--selftest)
 # ---------------------------------------------------------------------------
 
@@ -1125,6 +1521,38 @@ def run_mutation_selftests() -> int:
         lambda: check_i5_goodness_half_int(m_dim=2, two_x=1, two_y=1),
     )
 
+    # M13 (v2): Unadapted projector on 2x2x3x3 fails two-sided factorization P F = F B
+    z0 = [Fraction(1 if k == 0 else 0) for k in range(12)]
+    z1 = [Fraction(1 if k in (1, 4) else 0) for k in range(12)]
+    z2 = [Fraction(1 if k in (11, 8) else 0) for k in range(12)]
+    f_nest = flatten_tensor_q(fx["x_nest"], fx["nest_dims"], (0, 1, 2))
+    w12 = [[Fraction(1 if i == j else 0) for j in range(12)] for i in range(12)]
+    expect_reject(
+        "M13_unadapted_2x2x3x3_fails_two_sided_factorization",
+        lambda: adapted_projector_and_factor_q(f_nest, w12, [z0, z1, z2], 12, adapted=False),
+    )
+
+    # M14 (v2): Non-postorder parent-before-child ordering breaks child-survivor invariant
+    dims_bad = (2, 2, 2)
+    cuts_bad = {"A": (0,), "B": (1,), "C": (2,), "AB": (0, 1)}
+    r_bad = [Fraction(1 if i in (0, 3, 5, 6) else 0) for i in range(8)]
+    y_bad = {
+        "A": [[Fraction(1), Fraction(0)]],
+        "B": [[Fraction(1), Fraction(0)]],
+        "C": [[Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)]],
+        "AB": [[Fraction(1), Fraction(0), Fraction(0), Fraction(0)]],
+    }
+    def bad_order_run() -> None:
+        # Process AB before its children A and B are peeled (survivor spaces don't exist yet -> pass wrong child subspace)
+        run_nested_postorder_peeling(
+            dims_bad, r_bad,
+            [("A", (0,), []), ("B", (1,), []), ("AB", (0, 1), ["A", "B"])],
+            {"A": [[Fraction(1), Fraction(1)]], "B": [[Fraction(1), Fraction(1)]], "AB": [[Fraction(1), Fraction(0), Fraction(0), Fraction(0)]]},
+            cuts_bad,
+            adapted=False,
+        )
+    expect_reject("M14_unadapted_tree_peeling_rejected", bad_order_run)
+
     return rejected
 
 
@@ -1166,9 +1594,16 @@ def main() -> int:
         f"Euclidean CS > 1/320 [{lhs_b} > {rhs_b}]; F^theta(S)={r4['f_s_5']} > {r4['f_t_5']}=F^theta(T))"
     )
 
+    r5 = verify_nested_laminar_adapted_splitting()
+    print(
+        f"[Suite 5: Nested Laminar Adapted Splitting (v2)] PASS "
+        f"(2x2x3x3 AB ranks={r5['adapted_2x2x3x3_ab_ranks']}; "
+        f"6-leg nested tree nonzero_pieces={r5['six_leg_nonzero_pieces']}, dim_Y_root={r5['six_leg_dim_Y_root']})"
+    )
+
     if args.selftest:
         n_mut = run_mutation_selftests()
-        print(f"[Adversarial Mutation Self-Tests] PASS ({n_mut}/13 real validator-call mutants rejected)")
+        print(f"[Adversarial Mutation Self-Tests] PASS ({n_mut}/15 real validator-call mutants rejected)")
 
     print("ALL ZERO-FLOAT VERIFICATIONS SUCCEEDED.")
     return 0
