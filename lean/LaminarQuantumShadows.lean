@@ -1195,13 +1195,12 @@ theorem bbr_explicit_separating_pair_m_2_pow_25 :
 
 /-! ## Section 5: Subspace-Adapted Complement Splitting & Nested Laminar Peeling (v2) -/
 
-/-- **Axiom-Free Two-Sided Factorization Lemma:**
+/-- **Axiom-Free Two-Sided Factorization Identity:**
     If `F : U → W` has image contained in `X : W → Prop`, `A : W → W` preserves `X`, and
     `σ : W → U` is a right inverse of `F` on `X` (`∀ w, X w → F (σ w) = w`), then
-    `B u := σ (A (F u))` satisfies the exact two-sided identity `A (F u) = F (B u)` for all `u`.
-    Because `A ∘ F = F ∘ B`, applying `A` on the `S`-side of a tensor equals applying `B^⊤`
-    on the `S^c`-side, guaranteeing simultaneous rank non-expansion across every strict descendant
-    cut `D ⊂ S` as well as every disjoint or ancestor cut. Depends on ZERO axioms. -/
+    `B u := σ (A (F u))` satisfies `A (F u) = F (B u)` for all `u`. (Used in Lemma 5.1(ii)
+    of the manuscript; the rank non-expansion deduction in Lemma 5.1(iii) is a hand proof.)
+    Depends on ZERO axioms. -/
 theorem adapted_complement_two_sided_factorization {U W : Type}
     (F : U → W) (A : W → W) (X : W → Prop) (σ : W → U)
     (hIm : ∀ u, X (F u))
@@ -1274,12 +1273,12 @@ theorem adapted_postorder_telescoping_and_annihilation {T R : Type}
           rw [hφ_sub, h0, hP, subR_zero]
         exact ih.2 hr' (fun t ht => hall t (List.Mem.tail _ ht))
 
-/-- **Exact Bottom-Up Laminar Tree `ℓ¹`-Norm Invariant:**
-    If each child `C_i` of an internal node `S` carries leg-dimension product `d_{C_i}`, internal
-    descendant count `L_{C_i}`, and basis norm `norm_i ≤ d_{C_i}^n * d^(L_{C_i} * n)`, then:
-    (i)  every product basis vector has norm `∏ norm_i ≤ (∏ d_{C_i})^n * d^((∑ L_{C_i}) * n)`,
-    (ii) multiplying by `D_S ≤ d^n` gives `d^n * ∏ norm_i ≤ (∏ d_{C_i})^n * d^((1 + ∑ L_{C_i}) * n)`,
-    preserving `‖y‖₁ ≤ d_S^n * d^(L_S * n) ≤ d^((L + 1) * n)` identically across any laminar tree. -/
+/-- **Bottom-Up Multiplicative `ℓ¹`-Norm Induction Step:**
+    If each child `C_i` carries leg-dimension product `d_{C_i}`, internal descendant count
+    `L_{C_i}`, and basis norm `norm_i ≤ d_{C_i}^n * d^(L_{C_i} * n)`, then:
+    (i)  `∏ norm_i ≤ (∏ d_{C_i})^n * d^((∑ L_{C_i}) * n)`, and
+    (ii) `d^n * ∏ norm_i ≤ (∏ d_{C_i})^n * d^((1 + ∑ L_{C_i}) * n)`.
+    (Formalizes the arithmetic induction step inside Theorem 5.3, Step 2.) -/
 theorem laminar_norm_bound_induction (d n : Nat) :
     ∀ (d_children L_children norms : List Nat),
       d_children.length = norms.length →
@@ -1364,13 +1363,13 @@ theorem laminar_norm_bound_induction (d n : Nat) :
         Nat.mul_comm (d ^ n) ((d_children.foldl (· * ·) 1) ^ n), Nat.mul_assoc]
   rwa [hrhs2] at h2
 
-/-- **Kernel-Verified `2 × 2 × 3 × 3` Adapted vs. Unadapted Projector Witness:**
-    On `x = e_{00}⊗(e_{00}+e_{11}) + e_{11}⊗e_{22}` (`F : ℤ³ → ℤ¹²` sending `(u₀, u₁, u₂)` to
-    `u₀ e₀ + u₁ e₁ + u₂ e₁₁`), both `pUnadapt` (duals `(0, 1, 11)`) and `pAdapt` (duals `(0, 4, 8)`)
-    are idempotent projectors onto the exact same 3D subspace `Z = span{e₀, e₁+e₄, e₁₁+e₈}`.
-    Yet `pUnadapt` leaves `X = im(F)` (sending `e₁ ↦ e₁ + e₄`), whereas `pAdapt` satisfies the
-    exact two-sided factorization `pAdapt(F u) = F (u₀, 0, 0)` and
-    `(id - pAdapt)(F u) = F (0, u₁, u₂)`, preserving `AB`-flattening rank `≤ 2` on both pieces! -/
+/-- **Kernel-Verified `2 × 2 × 3 × 3` Adapted vs. Unadapted Projector Identities:**
+    On `F : ℤ³ → ℤ¹²` sending `(u₀, u₁, u₂)` to `u₀ e₀ + u₁ e₁ + u₂ e₁₁`, both `pUnadapt`
+    (duals `(0, 1, 11)`) and `pAdapt` (duals `(0, 4, 8)`) fix every generator of the same 3D
+    subspace `Z = span{e₀, e₁+e₄, e₁₁+e₈}`. Yet `pUnadapt` leaves `X = im(F)` (sending
+    `e₁ ↦ e₁ + e₄`), whereas `pAdapt` satisfies the exact two-sided factorizations
+    `pAdapt(F u) = F (u₀, 0, 0)` and `(id - pAdapt)(F u) = F (0, u₁, u₂)`. (Exact `AB`-flattening
+    ranks `(1, 2)` vs. `(3, 2)` are verified in Suite 5 of `verifiers/verify_laminar_shadows.py`.) -/
 theorem nested_2x2x3x3_adapted_vs_unadapted_witness :
     let F : (Int × Int × Int) → (Fin 12 → Int) := fun (u0, u1, u2) i =>
       if i.val == 0 then u0 else if i.val == 1 then u1 else if i.val == 11 then u2 else 0

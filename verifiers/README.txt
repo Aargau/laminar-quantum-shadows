@@ -50,7 +50,7 @@ File Inventory:
          (S_1 subsetneq S_2) rank blowup witness.
        - Suite 4: Exhaustive dual-certificate verification that B_br (uniform
          weight 1/5) has L_inf shadow distance >= 1/10 (attained with equality)
-         from all 561 one-internal-cut laminar families in Eto's class C on
+         from all 561 families in Eto's class C (at most one internal cut) on
          5 legs, exact rational Cauchy-Schwarz separation > 1/320
          (198,161,929 / 10,485,760,000 > 153,829,404 / 10,485,760,000) from
          all 5-point Euclidean metrics, verification of the explicit m = 2^25
@@ -59,7 +59,7 @@ File Inventory:
          Eto Proposition 9.1 (m = 2) and its d = 3 cyclic 3-cycle analogue.
        - Suite 5 (v2): Exact rational verification of the Subspace-Adapted
          Complement Splitting Lemma (Lemma 5.1) and postorder peeling
-         (Theorem 5.2): repairs the 2x2x3x3 nested counter-witness onto the
+         (Theorem 5.3): repairs the 2x2x3x3 nested counter-witness onto the
          identical 3D subspace Z with AB ranks dropping from (3, 2) to (1, 2)
          and exact two-sided factorization P F = F B, and verifies full
          postorder subspace-adapted peeling on a 6-leg nested-and-branching

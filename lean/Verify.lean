@@ -5,7 +5,8 @@ public import LaminarQuantumShadows
 /-!
 # Guarded Axiom Audit (`Verify.lean`)
 
-Every exported declaration in `LaminarQuantumShadows` is audited via `#guard_msgs in #print axioms`
+All 28 main exported declarations in `LaminarQuantumShadows` are audited via `#guard_msgs in #print axioms`
+(any remaining internal helper lemmas are transitive dependencies checked implicitly by `#print axioms`),
 to confirm `0 sorry`, `0 native_decide` (`Lean.ofReduceBool` / `Lean.trustCompiler` absent), and
 standard Lean 4 kernel axioms only (with 7 core structural theorems depending on ZERO axioms).
 -/

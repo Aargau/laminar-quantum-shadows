@@ -487,7 +487,7 @@ def check_split_ranks(
     pieces_with_targets: list[tuple[list[Fraction], str, int]],
 ) -> dict[str, int]:
     """
-    Validates Theorem 5.1 remainder splitting:
+    Validates Theorem 5.3 remainder splitting (disjoint-cut case):
       - Exact entrywise reconstruction sum(pieces) == demand_arr.
       - Target cut rank <= codim_bound for each piece.
       - Non-expansion rank(piece, Y) <= rank(demand_arr, Y) across ALL cuts Y in cuts_dict.
@@ -515,7 +515,7 @@ def check_c_family_dual_cert(
     eta_weights: list[Fraction] | None = None,
     claimed_margin: Fraction = Fraction(1, 10),
 ) -> None:
-    """Validates the Theorem 5.3(i) dual separation certificate for a 5-leg family in C."""
+    """Validates the Theorem 5.5(i) dual separation certificate for a 5-leg family in C."""
     _, _, _, _, _, n_int = build_laminar_tree(legs, fam)
     if n_int > 1:
         raise AssertionError(f"Family not in C (n_int={n_int} > 1)")
@@ -549,7 +549,7 @@ def check_c_family_dual_cert(
 
 def check_cs_euclidean_ball(dl: Fraction) -> tuple[Fraction, Fraction]:
     """
-    Validates Theorem 5.3(ii) Cauchy-Schwarz Euclidean exclusion on the closed L_inf ball
+    Validates Theorem 5.5(ii) Cauchy-Schwarz Euclidean exclusion on the closed L_inf ball
     ||d - alpha_{B_br}||_inf <= dl on {A, B, D, E}:
       (2 d_AB^2 + d_BD^2 + 3 d_BE^2 - 2 d_AE^2 - d_DE^2)^2 <= 4 d_BE^2 (6 d_AB^2 + 3 d_BD^2 - 2 d_AD^2).
     """
@@ -757,7 +757,7 @@ def enumerate_and_verify_laminar_dichotomy(k: int) -> dict[str, object]:
 
 
 def build_disjoint_and_boundary_fixtures() -> dict[str, object]:
-    """Constructs exact rational fixtures for Theorem 5.1, non-concise 3x2, and nested k=6."""
+    """Constructs exact rational fixtures for Theorem 5.3 (disjoint), non-concise 3x2, and nested k=6."""
     dims5 = (2, 2, 2, 2, 2)
     yE, y0, y1 = [1, -1], [1, 1, -1, -1], [1, -1, 1, -1]
     phi = [
@@ -929,7 +929,7 @@ def verify_bbr_separation_and_prop91() -> dict[str, object]:
 
     lhs_sq_min, rhs_max = check_cs_euclidean_ball(Fraction(1, 320))
     if lhs_sq_min != Fraction(198161929, 10485760000) or rhs_max != Fraction(153829404, 10485760000):
-        raise AssertionError(f"Exact Theorem 5.3(ii) rational bounds mismatch: {lhs_sq_min}, {rhs_max}")
+        raise AssertionError(f"Exact Theorem 5.5(ii) rational bounds mismatch: {lhs_sq_min}, {rhs_max}")
 
     j_5 = 5
     m_5 = 2 ** (5 * j_5)
@@ -958,6 +958,11 @@ def verify_bbr_separation_and_prop91() -> dict[str, object]:
         for side in ((0, 1), (2, 3)):
             if rref_rank_q(flatten_tensor_q(arr_m, dims_m, side)) != m_dim + 1:
                 raise AssertionError(f"Internal rank != {m_dim + 1}")
+
+    # Exact integer-power check of w_theta(a_3) > w_theta(a_{1,3}) + w_theta(a_{2,3}) at x = y = 9/20:
+    # 3^(1/10) * 4^(9/10) > 2 * 3^(11/20)  <=>  4^18 > 2^20 * 3^9  (68719476736 > 20639121408)
+    if not (4 ** 18 > (2 ** 20) * (3 ** 9)):
+        raise AssertionError("d = 3 cyclic w_theta inequality at x = y = 9/20 failed")
 
     return {
         "c_families_checked": c_count,
@@ -1201,7 +1206,7 @@ def run_nested_postorder_peeling(
     adapted: bool = True,
 ) -> tuple[list[tuple[list[Fraction], str, int]], list[Fraction]]:
     """
-    Executes Theorem 5.2 postorder subspace-adapted peeling on an arbitrary laminar tree.
+    Executes Theorem 5.3 postorder subspace-adapted peeling on an arbitrary laminar tree.
     Each entry of `postorder_nodes` is `(node_name, leg_tuple, child_names)`.
     Verifies the postorder survivor-membership invariant `r in W_S otimes V_{S^c}` at every step,
     exact two-sided factorization `P F = F B`, rank non-expansion across all cuts in `cuts_all`,
@@ -1364,7 +1369,7 @@ def verify_nested_laminar_adapted_splitting() -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# 3. Twelve Real Function-Call Negative-Control Mutation Tests (--selftest)
+# 3. Fifteen Real Function-Call Negative-Control Mutation Tests (--selftest)
 # ---------------------------------------------------------------------------
 
 def run_mutation_selftests() -> int:
@@ -1532,18 +1537,11 @@ def run_mutation_selftests() -> int:
         lambda: adapted_projector_and_factor_q(f_nest, w12, [z0, z1, z2], 12, adapted=False),
     )
 
-    # M14 (v2): Non-postorder parent-before-child ordering breaks child-survivor invariant
+    # M14 (v2): Unadapted tree peeling fails two-sided factorization on a nested tree
     dims_bad = (2, 2, 2)
     cuts_bad = {"A": (0,), "B": (1,), "C": (2,), "AB": (0, 1)}
     r_bad = [Fraction(1 if i in (0, 3, 5, 6) else 0) for i in range(8)]
-    y_bad = {
-        "A": [[Fraction(1), Fraction(0)]],
-        "B": [[Fraction(1), Fraction(0)]],
-        "C": [[Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)]],
-        "AB": [[Fraction(1), Fraction(0), Fraction(0), Fraction(0)]],
-    }
     def bad_order_run() -> None:
-        # Process AB before its children A and B are peeled (survivor spaces don't exist yet -> pass wrong child subspace)
         run_nested_postorder_peeling(
             dims_bad, r_bad,
             [("A", (0,), []), ("B", (1,), []), ("AB", (0, 1), ["A", "B"])],
