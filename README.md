@@ -1,6 +1,6 @@
-# Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut Covering for Laminar Quantum Functionals
+# Wire-Shadow Dichotomies, All-Weight Modular Separation, and Arbitrary Laminar Arithmetic Covering for Quantum Functionals
 
-Companion zero-floating-point Python standard-library verifier (`verifiers/verify_laminar_shadows.py`, `0` floating-point literals or references enforced at startup via `ast.parse`, `13/13` negative-control mutants rejected under `--selftest`), zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `0 sorry`, `0 native_decide`) formalization, and manuscript source (`paper/laminar_quantum_shadows.tex` and `.pdf`).
+Companion zero-floating-point Python standard-library verifier (`verifiers/verify_laminar_shadows.py`, `0` floating-point literals or references enforced at startup via `ast.parse`, `5` suites + `15/15` negative-control mutants rejected under `--selftest`), zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `module` headers, `0 sorry`, `0 native_decide`, `28/28` `#guard_msgs` axiom checks, `7` axiom-free) formalization, and v2 manuscript source (`paper/laminar_quantum_shadows.tex` and `.pdf`).
 
 ---
 
@@ -19,22 +19,22 @@ Companion zero-floating-point Python standard-library verifier (`verifiers/verif
    - Resolves Eto's open question (`hexagon:2612.12174v1`, Section 9.3) for **all** strictly positive real weights $\theta \in \mathbb{R}_{>0}^5$ on $B_4^{\max}$ (as well as all $12$ Type-2 four-cut families on $4$ legs and every branched one-internal-cut family in $\mathcal{C}$).
    - Summing over all $e \in E(V)$, replacing $\langle 1 \rangle$ by $\langle B_{\mathrm{shift}} \rangle$ ($B_{\mathrm{shift}} = \lfloor |E_{\mathrm{pos}}|/4 \rfloor + 1$ with $E_{\mathrm{pos}} = \{e \in E(V) : \alpha_\theta(e) > 0\}$, so $B_{\mathrm{shift}} = 2$ on $4$ legs), and rounding $a_e = \lfloor m^{\alpha_\theta(e)} + \frac{1}{2} \rfloor \in \mathbb{Z}_{\ge 1}$ for all $e \in E(V)$ (with $m^{\mu_{\min}(\theta)}(1 - m^{-\rho_\infty(\theta)}) > \sqrt{B_{\mathrm{shift}}} + \frac{1}{2}$, and also $m^{\rho_\infty(\theta)} > \sqrt{B_{\mathrm{shift}}} + 1$ when $E_{\mathrm{pos}} \ne E(V)$) constructs explicit integral separating pairs $(S_\theta, T_\theta)$ ($S_\theta \not\preceq_M T_\theta$ while $f(S_\theta) < f(T_\theta)$ for all $f \in K(V)$) even for irrational weights with transcendental wire values, at wire dimension $m \asymp \rho_\infty(\theta)^{-1/\mu_{\min}(\theta)}$.
 
-3. **Disjoint-Internal-Cuts Arithmetic Covering and Strict $\preceq_M$-Separation of $B_{\mathrm{br}}$ Beyond $K(5) \cup \mathcal{C}$ (Section 5, Theorems 5.1 and 5.3):**
-   - **Concise Demand Reduction:** Passing to an integral concise demand representative $a' \cong_{\mathbb{Q}} a$ sets $d_v(a') = R_v(a)$ on every leg, preventing non-local projectors $\Pi_\ell$ on $S_\ell$ from raising leaf ranks above $R_v(a)^n$ and proving the arithmetic covering lemma for arbitrary pairwise-disjoint internal cuts on all $w_\theta$-tight demands ($F^\theta(a) = w_\theta(a)$) — refuting Obstruction 2 of Eto (`hexagon:2612.12174v1`, Section 9.1) across every five-leg laminar family ($B_{\mathrm{br}}, B_X, B_{\mathrm{ch}}$).
+3. **Arbitrary Laminar Arithmetic Covering on Tight Demands and Strict $\preceq_M$-Separation of $B_{\mathrm{br}}$ Beyond $K(5) \cup \mathcal{C}$ (Section 5, Lemma 5.1, Theorems 5.3 and 5.5, Corollary 5.4 — upgraded in v2):**
+   - **Subspace-Adapted Complement Splitting (v2):** Given the current remainder $r$ with $S|S^c$ flattening $F : V_{S^c}^* \to W$ ($X = \mathrm{im}\, F$) and unwanted subspace $Z \subseteq W$, adapting the direct-sum complement $W = Z \oplus K_S$ to $X \cap Z$ guarantees $p(X) \subseteq X$ and $(I_W - p)(X) \subseteq X$, yielding an exact two-sided factorization $AF = FB$ that preserves flattening ranks across every strict descendant cut $D \subsetneq S$ (including singletons, removing v1's conciseness reduction), every disjoint cut, and every ancestor cut. Postorder peeling proves arithmetic covering on $w_\theta$-tight demands and $\preceq_M$-monotonicity of $F^\theta$ on rational direct sums of graph tensors for **every** laminar family on arbitrary $k \ge 2$ legs (nested or branching), repairing v1's $2 \times 2 \times 3 \times 3$ unadapted projector counter-witness from $R_{AB} = (3, 2)$ to $(1, 2)$.
    - **Separation Beyond Eto's Theorem A Class $\mathcal{C}$:** On $B_{\mathrm{br}} = \{A|BCDE, C|ABDE, E|ABCD, AB|CDE, CD|ABE\}$ with uniform weight $(\frac{1}{5})^5$, $F^\theta$ is provably $\preceq_M$-monotone on all graph-tensor direct sums, has sharp $\ell_\infty$ shadow distance $\frac{1}{10}$ from all $561$ one-internal-cut families in $\mathcal{C}$ and certified Cauchy–Schwarz distance $> \frac{1}{320}$ from all five-point Euclidean metrics, and yields an explicit integral five-tensor pair $(S, T)$ ($m = 2^{25} = 33{,}554{,}432$) with $F^\theta(S) = 2{,}207{,}619{,}485{,}697 > 2{,}207{,}619{,}485{,}696 = F^\theta(T)$ ($S \not\preceq_M T$) undetected by any point of $K(5) \cup \{\mathrm{res}\, F^\eta : \mathrm{supp}(\eta) \in \mathcal{C}\}$.
 
 4. **Scope Boundaries and Open Problems (Section 6):**
    - Full modularity of $F^\theta$ on *non-tight* five-tensors on $B_{\mathrm{br}}$ (Eto Section 9.2, e.g. $a = u_{AB}\otimes v_{CDE} + v_{ABE}\otimes u_{CD} \in I_5$, where $F^\theta(a) = g_1(a)^{1-\theta_C} R_C(a)^{\theta_C}$ holds via one-step conditioning onto $B_1 \in \mathcal{C}$) remains open.
-   - Nested internal cuts $S_1 \subsetneq S_2$ on $k \ge 6$ legs remain open even on concise demands when $R_{S_1}(a) < \prod_{v \in S_1} R_v(a)$ (demonstrated via an explicit $2 \times 2 \times 3 \times 3$ concise rational counter-witness).
+   - Explicit quantitative wire-shadow separation certificates for nested $k \ge 6$ laminar families (whose graph-tensor direct-sum $\preceq_M$-monotonicity is now proved by Corollary 5.4) beyond disjoint-internal-cut families remain an open next target.
    - Whether hypergraph unit tensors $u_S$ ($|S| \ge 3$) or $W_{(k)}$ separate internal-cut path laminar functionals ($\rho_\infty(\theta) = 0$) from $1\mathrm{D}$ modular flats under $\preceq_M$ remains open.
 
 ---
 
 ## Repository Layout
 
-- `paper/laminar_quantum_shadows.tex` & `paper/laminar_quantum_shadows.pdf` — Manuscript source and compiled PDF.
-- `verifiers/verify_laminar_shadows.py` & `verifiers/README.txt` — Pure-stdlib zero-float rational/integer verifier (`4` suites + `13`-mutant `--selftest`) and `anc/` guide.
-- `lean/` — Zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `0 sorry`, `0 native_decide`) formalization of `23` declarations (`4` axiom-free; `LaminarQuantumShadows.lean`) and `#print axioms` audit (`Verify.lean`).
+- `paper/laminar_quantum_shadows.tex` & `paper/laminar_quantum_shadows.pdf` — Manuscript source (v2) and compiled PDF.
+- `verifiers/verify_laminar_shadows.py` & `verifiers/README.txt` — Pure-stdlib zero-float rational/integer verifier (`5` suites + `15`-mutant `--selftest`) and `anc/` guide.
+- `lean/` — Zero-import Lean 4 (`leanprover/lean4:v4.37.1` over `Init`, `module` headers, `0 sorry`, `0 native_decide`) formalization of `28` declarations (`7` axiom-free; `LaminarQuantumShadows.lean`) and `#guard_msgs in #print axioms` audit (`Verify.lean`).
 
 ---
 

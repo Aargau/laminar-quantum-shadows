@@ -2,10 +2,10 @@ Ancillary Zero-Float Python Verifier and Companion Lean 4 Formalization
 =======================================================================
 
 Manuscript:
-  Wire-Shadow Dichotomies, All-Weight Modular Separation, and Disjoint Two-Cut
-  Covering for Laminar Quantum Functionals
+  Wire-Shadow Dichotomies, All-Weight Modular Separation, and Arbitrary Laminar
+  Arithmetic Covering for Quantum Functionals (v2)
   Author: Justin Bronder (Corabo Inc., bronder@corabo.com)
-  Date:   December 31, 2026
+  Date:   January 1, 2027
 
 Requirements:
   - Python 3.10+ standard library ONLY (zero third-party packages; zero
@@ -21,8 +21,8 @@ Companion Zero-Import Lean 4 Formalization (lean/, toolchain leanprover/lean4:v4
 
 File Inventory:
   1. verify_laminar_shadows.py
-     Pure-stdlib zero-float verifier executing four exact rational/integer
-     verification suites plus 13 real validator-call negative-control mutation
+     Pure-stdlib zero-float verifier executing five exact rational/integer
+     verification suites plus 15 real validator-call negative-control mutation
      tests (--selftest):
        - Suite 1: Exact polynomial identity verification of the factored
          Schoenberg Gram determinant det G_D(alpha_theta) on B_4^max across
@@ -57,3 +57,12 @@ File Inventory:
          integral 5-tensor separating pair (2,207,619,485,697 >
          2,207,619,485,696 and 32^63 < 31^64), and exact flattening ranks of
          Eto Proposition 9.1 (m = 2) and its d = 3 cyclic 3-cycle analogue.
+       - Suite 5 (v2): Exact rational verification of the Subspace-Adapted
+         Complement Splitting Lemma (Lemma 5.1) and postorder peeling
+         (Theorem 5.2): repairs the 2x2x3x3 nested counter-witness onto the
+         identical 3D subspace Z with AB ranks dropping from (3, 2) to (1, 2)
+         and exact two-sided factorization P F = F B, and verifies full
+         postorder subspace-adapted peeling on a 6-leg nested-and-branching
+         tree (AB subsetneq ABC, EF, all 6 singletons, dim Y_root = 1,
+         6 nonzero peeled pieces, exact zero root remainder, rank non-expansion
+         across all 9 cuts).
