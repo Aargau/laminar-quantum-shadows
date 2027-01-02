@@ -1377,12 +1377,13 @@ def check_k6_m3k_witness(k: int, base: int = 3) -> dict[str, object]:
       - Quartet {A, C, D, E} has fixed N = (3, 3, 5, 2, 4, 2), z = (1, 1, -4, 2),
         w = (1, -4, 2, -4, 2, -8), sum(w_e N_e^2) = 7, sum(w_e^2) = 105 < 196,
         and exact rational MVT check (33/64)^2 * 105 < 7^2.
-      - Requires base >= 3 (since log_2 has slope 1/ln(2) > 1/2 on [1, inf) and fails base-2 check).
+      - Requires the rational MVT check `r = 1/(base^n - 1) <= 1/(4n)` and
+        `2*n*r + r^2 <= 33/64` to hold for every `n in N` (which fails genuinely at `base = 2`).
     """
     if k < 6:
         raise AssertionError(f"Expected k >= 6, got {k}")
-    if base < 3:
-        raise AssertionError(f"Base {base} < 3 violates MVT slope bound 1/(2 ln(base)) < 1/2")
+    if base < 2:
+        raise AssertionError(f"Base {base} < 2 invalid")
 
     coords: dict[str, int] = {"A": -2, "B": -1, "C": 0, "D": 1, "F": 2, "E": 3}
     for i in range(1, k - 5):
@@ -1757,7 +1758,7 @@ def run_mutation_selftests() -> int:
         )
     expect_reject("M14_unadapted_tree_peeling_rejected", bad_order_run)
 
-    # M15 (v3): Base-2 fails the m = base^k slope bound (1/ln(2) > 1/2)
+    # M15 (v3): Base-2 genuinely fails the rational MVT check 1/(base^n - 1) <= 1/(4n) at n=2
     expect_reject(
         "M15_k6_base2_rejected",
         lambda: check_k6_m3k_witness(6, base=2),

@@ -1446,10 +1446,10 @@ theorem k6_m3k_constants_and_six_leg_witness :
     let z : List Int := [1, 1, -4, 2]
     let N : List Int := [3, 3, 5, 2, 4, 2]
     let w : List Int := [1, -4, 2, -4, 2, -8]
-    let qSum : Int := 1 * 9 + (-4) * 9 + 2 * 25 + (-4) * 4 + 2 * 16 + (-8) * 4
-    let wSqSum : Int := 1 * 1 + (-4) * (-4) + 2 * 2 + (-4) * (-4) + 2 * 2 + (-8) * (-8)
-    let wAbsSum : Int := 1 + 4 + 2 + 4 + 2 + 8
-    let wAbsNSum : Int := 1 * 3 + 4 * 3 + 2 * 5 + 4 * 2 + 2 * 4 + 8 * 2
+    let qSum : Int := listSum (List.zipWith (fun wi ni => wi * ni * ni) w N)
+    let wSqSum : Int := listSum (w.map (fun wi => wi * wi))
+    let wAbsSum : Int := listSum (w.map iabs)
+    let wAbsNSum : Int := listSum (List.zipWith (fun wi ni => iabs wi * ni) w N)
     let m6 : Nat := 3 ^ 6
     let sumSq6 : Int := 3 * 3 ^ 2 + 4 * 3 ^ 4 + 4 * 3 ^ 6 + 3 * 3 ^ 8 + 1 * 3 ^ 10
     let fS6 : Int := 1 + 2 * sumSq6
