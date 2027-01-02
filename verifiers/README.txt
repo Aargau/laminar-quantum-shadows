@@ -3,7 +3,7 @@ Ancillary Zero-Float Python Verifier and Companion Lean 4 Formalization
 
 Manuscript:
   Wire-Shadow Dichotomies, All-Weight Modular Separation, and Arbitrary Laminar
-  Arithmetic Covering for Quantum Functionals (v2)
+  Arithmetic Covering for Quantum Functionals (v3)
   Author: Justin Bronder (Corabo Inc., bronder@corabo.com)
   Date:   January 1, 2027
 
@@ -21,8 +21,8 @@ Companion Zero-Import Lean 4 Formalization (lean/, toolchain leanprover/lean4:v4
 
 File Inventory:
   1. verify_laminar_shadows.py
-     Pure-stdlib zero-float verifier executing five exact rational/integer
-     verification suites plus 15 real validator-call negative-control mutation
+     Pure-stdlib zero-float verifier executing six exact rational/integer
+     verification suites plus 18 real validator-call negative-control mutation
      tests (--selftest):
        - Suite 1: Exact polynomial identity verification of the factored
          Schoenberg Gram determinant det G_D(alpha_theta) on B_4^max across
@@ -59,10 +59,21 @@ File Inventory:
          Eto Proposition 9.1 (m = 2) and its d = 3 cyclic 3-cycle analogue.
        - Suite 5 (v2): Exact rational verification of the Subspace-Adapted
          Complement Splitting Lemma (Lemma 5.1) and postorder peeling
-         (Theorem 5.2): repairs the 2x2x3x3 nested counter-witness onto the
+         (Theorem 5.3): repairs the 2x2x3x3 nested counter-witness onto the
          identical 3D subspace Z with AB ranks dropping from (3, 2) to (1, 2)
          and exact two-sided factorization P F = F B, and verifies full
          postorder subspace-adapted peeling on a 6-leg nested-and-branching
          tree (AB subsetneq ABC, EF, all 6 singletons, dim Y_root = 1,
          6 nonzero peeled pieces, exact zero root remainder, rank non-expansion
          across all 9 cuts).
+       - Suite 6 (v3): Exact rational/integer verification of Section 6:
+         checks the k >= 6 spine-plus-offshoot internal-path separation witness
+         across all 6 <= k <= 100 at base m = 3^k (quartet N=(3,3,5,2,4,2),
+         signed form 7, Cauchy-Schwarz sum 105 < 196, rational MVT check
+         33^2 * 105 < 7^2 * 64^2, standalone 1/(17k) gap 7*17^2-114*17-21=64,
+         and k = 6 explicit certificate m = 729, 163,999 > 163,998),
+         exhaustively enumerates all 15,103 nonempty six-label laminar families
+         verifying disjoint-orientability <==> max_internal_path <= 2
+         (histogram {0: 813, 1: 3940, 2: 7110, 3: 3240}, 11,863 disjoint), and
+         checks the exact 0/1 integer restriction sandwiches for Delta_n(r) and
+         W_n (n = 3, 4, 5).

@@ -4,9 +4,9 @@ module
   LaminarQuantumShadows.lean
   Companion zero-import Lean 4.37.1 (`Init` only, `0 sorry`, `0 native_decide`) formalization for:
     "Wire-Shadow Dichotomies, All-Weight Modular Separation, and Arbitrary Laminar Arithmetic
-     Covering for Quantum Functionals" (Justin Bronder, January 1, 2027, v2).
+     Covering for Quantum Functionals" (Justin Bronder, January 1, 2027, v3).
 
-  Formalized Theorems (28 declarations, audited via `#guard_msgs in #print axioms`):
+  Formalized Theorems (33 declarations, audited via `#guard_msgs in #print axioms`):
     1. General k-leg 1D tour width inequality (`closed_k_tour_ge_two_width`), list-reversal path
        invariance (`pathLen_reverse`), and the **2-Tour Subtraction Cancellation Identity**
        (`two_tour_subtraction_cancellation`, `two_tour_eq_reduces_to_boundary_quartet`) across
@@ -42,6 +42,18 @@ module
        - Bottom-up laminar tree `ℓ^1`-norm bound `d^((L+1)*n)` (`laminar_norm_bound_induction`), and
        - Exact `2 × 2 × 3 × 3` kernel-verified adapted vs. unadapted projector comparison
          (`nested_2x2x3x3_adapted_vs_unadapted_witness`).
+    6. **Saturated-Wire Converse & General `k ≥ 6` Internal-Path Separation with `m = 3^k` (v3):**
+       - Telescoping prefix-cut weight identity for the saturated-wire path converse
+         (`saturated_path_prefix_telescoping`),
+       - Axiom-free three-nested-chain disjoint-orientation impossibility
+         (`three_nested_chain_no_disjoint_orient`),
+       - Exact `k ≥ 6` signed quadratic form, Cauchy-Schwarz threshold `105 < 196`, `1/(17k)` gap
+         integer check, and `m = 729` six-leg certificate `163,999 > 163,998`
+         (`k6_m3k_constants_and_six_leg_witness`),
+       - Exact 6-term Lagrange / Cauchy-Schwarz positivity bound for `w = (1,-4,2,-4,2,-8)`
+         (`k6_cauchy_schwarz_m3k_positive`), and
+       - Axiom-free ordered-ring `> 1/(17k)` Euclidean sup-norm gap certificate
+         (`k6_sup_norm_euclidean_gap_17_ring`).
 -/
 
 @[expose] public section
@@ -1392,5 +1404,208 @@ theorem nested_2x2x3x3_adapted_vs_unadapted_witness :
   match k with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 => simp <;> omega
   | _ + 12 => omega
+
+/-! ## Section 6: Saturated-Wire Converse & General `k ≥ 6` Internal-Path Separation (`m = 3^k`, v3) -/
+
+/-- Sum of successive coordinate differences `(u_{j+1} - u_j)` along a list `[u_0, ..., u_r]`. -/
+def diffWeights : List Int → List Int
+  | [] => []
+  | [_] => []
+  | a :: b :: rest => (b - a) :: diffWeights (b :: rest)
+
+/-- **Saturated-Wire Prefix-Cut Telescoping Identity:**
+    For any nonempty list of sorted coordinates `u_0 :: rest` with last element `u_last`, the
+    consecutive prefix-cut weights `u_{j+1} - u_j` sum identically to `u_last - u_0`. -/
+theorem saturated_path_prefix_telescoping :
+    ∀ (u0 : Int) (rest : List Int),
+      listSum (diffWeights (u0 :: rest)) = (u0 :: rest).getLast (List.cons_ne_nil u0 rest) - u0
+  | u0, [] => by simp [diffWeights, listSum]
+  | u0, u1 :: rest => by
+      have ih := saturated_path_prefix_telescoping u1 rest
+      simp only [diffWeights, listSum, List.getLast_cons (List.cons_ne_nil u1 rest)] at ih ⊢
+      omega
+
+/-- **Axiom-Free Three-Nested-Chain Disjoint-Orientation Impossibility:**
+    Any three cuts separating two endpoints `u` and `v` (where `side b = true` means the chosen
+    side contains `u` and `side b = false` means the chosen side contains `v`) cannot have
+    pairwise-disjoint chosen sides: by pigeonhole on `{u, v}`, at least two chosen sides share
+    an endpoint. Depends on ZERO axioms. -/
+theorem three_nested_chain_no_disjoint_orient (b1 b2 b3 : Bool) :
+    ¬ (b1 ≠ b2 ∧ b1 ≠ b3 ∧ b2 ≠ b3) := by
+  cases b1 <;> cases b2 <;> cases b3 <;> intro ⟨h12, h13, h23⟩ <;> first | exact h12 rfl | exact h13 rfl | exact h23 rfl
+
+/-- **Exact `k ≥ 6` Signed Quadratic Form, Cauchy-Schwarz Threshold, and `m = 729` Witness:**
+    Verifies on the fixed 4-leg quartet `{A, C, D, E}` (`N = (3, 3, 5, 2, 4, 2)`,
+    `z = (1, 1, -4, 2)`, `w = (1, -4, 2, -4, 2, -8)`):
+    - `∑ z_i = 0`, `∑ w_e N_e^2 = 7`, `∑ w_e^2 = 105 < 196 = 4 * 7^2`,
+    - `∑ |w_e| = 21`, `∑ |w_e| N_e = 57`, and `7 * 17^2 - 114 * 17 - 21 = 64 > 0`,
+    - rational MVT check `33^2 * 105 < 7^2 * 64^2`, and
+    - at `k = 6`, `m = 3^6 = 729` with distance multiplicities `{1:3, 2:4, 3:4, 4:3, 5:1}`:
+      `∑ a_e^2 = 81,999`, `F^θ(S_6) = 163,999 > 163,998 = F^θ(T_6)`. -/
+theorem k6_m3k_constants_and_six_leg_witness :
+    let z : List Int := [1, 1, -4, 2]
+    let N : List Int := [3, 3, 5, 2, 4, 2]
+    let w : List Int := [1, -4, 2, -4, 2, -8]
+    let qSum : Int := 1 * 9 + (-4) * 9 + 2 * 25 + (-4) * 4 + 2 * 16 + (-8) * 4
+    let wSqSum : Int := 1 * 1 + (-4) * (-4) + 2 * 2 + (-4) * (-4) + 2 * 2 + (-8) * (-8)
+    let wAbsSum : Int := 1 + 4 + 2 + 4 + 2 + 8
+    let wAbsNSum : Int := 1 * 3 + 4 * 3 + 2 * 5 + 4 * 2 + 2 * 4 + 8 * 2
+    let m6 : Nat := 3 ^ 6
+    let sumSq6 : Int := 3 * 3 ^ 2 + 4 * 3 ^ 4 + 4 * 3 ^ 6 + 3 * 3 ^ 8 + 1 * 3 ^ 10
+    let fS6 : Int := 1 + 2 * sumSq6
+    let fT6 : Int := 2 * sumSq6
+    listSum z = 0 ∧
+    N.length = 6 ∧ w.length = 6 ∧
+    qSum = 7 ∧
+    wSqSum = 105 ∧ wSqSum < 4 * 7 * 7 ∧
+    wAbsSum = 21 ∧ wAbsNSum = 57 ∧
+    7 * 17 * 17 - 114 * 17 - 21 = 64 ∧
+    33 * 33 * 105 < 7 * 7 * 64 * 64 ∧
+    m6 = 729 ∧ sumSq6 = 81999 ∧ fS6 = 163999 ∧ fT6 = 163998 ∧ fT6 < fS6 := by
+  decide
+
+/-- Helper: square of an integer is nonnegative. -/
+private theorem int_sq_nonneg (x : Int) : 0 ≤ x * x := by
+  by_cases h : 0 ≤ x
+  · exact Int.mul_nonneg h h
+  · have hn : 0 ≤ -x := by omega
+    have heq : x * x = (-x) * (-x) := by simp [Int.neg_mul, Int.mul_neg]
+    rw [heq]; exact Int.mul_nonneg hn hn
+
+/-- **Exact 6-Term Lagrange / Cauchy-Schwarz Positivity for `m = 3^k`:**
+    For any integers `u1..u6` and scale `M > 0` satisfying `4 * (∑ u_i^2) ≤ M^2` (representing
+    `∑ (h(p_e) - N_e^2)^2 ≤ 1/4` cleared by denominator `M`), the weighted perturbation
+    `Δ = 1*u1 - 4*u2 + 2*u3 - 4*u4 + 2*u5 - 8*u6` satisfies `4 * Δ^2 ≤ 105 * M^2 < 4 * (7 * M)^2`,
+    and hence `0 < 7 * M + Δ` (strictly contradicting Euclidean negative type `≤ 0`). -/
+theorem k6_cauchy_schwarz_m3k_positive
+    (u1 u2 u3 u4 u5 u6 M : Int)
+    (hM : 0 < M)
+    (hnorm : 4 * (u1 * u1 + u2 * u2 + u3 * u3 + u4 * u4 + u5 * u5 + u6 * u6) ≤ M * M) :
+    let delta := 1 * u1 - 4 * u2 + 2 * u3 - 4 * u4 + 2 * u5 - 8 * u6
+    4 * (delta * delta) ≤ 105 * (M * M) ∧ 0 < 7 * M + delta := by
+  dsimp only
+  -- Lagrange identity for w = (1, -4, 2, -4, 2, -8) with ∑ w_i^2 = 105:
+  have hlag :
+      105 * (u1 * u1 + u2 * u2 + u3 * u3 + u4 * u4 + u5 * u5 + u6 * u6) -
+      (1 * u1 - 4 * u2 + 2 * u3 - 4 * u4 + 2 * u5 - 8 * u6) *
+      (1 * u1 - 4 * u2 + 2 * u3 - 4 * u4 + 2 * u5 - 8 * u6) =
+        (u2 + 4 * u1) * (u2 + 4 * u1) +
+        (u3 - 2 * u1) * (u3 - 2 * u1) +
+        (u4 + 4 * u1) * (u4 + 4 * u1) +
+        (u5 - 2 * u1) * (u5 - 2 * u1) +
+        (u6 + 8 * u1) * (u6 + 8 * u1) +
+        (-4 * u3 - 2 * u2) * (-4 * u3 - 2 * u2) +
+        (-4 * u4 + 4 * u2) * (-4 * u4 + 4 * u2) +
+        (-4 * u5 - 2 * u2) * (-4 * u5 - 2 * u2) +
+        (-4 * u6 + 8 * u2) * (-4 * u6 + 8 * u2) +
+        (2 * u4 + 4 * u3) * (2 * u4 + 4 * u3) +
+        (2 * u5 - 2 * u3) * (2 * u5 - 2 * u3) +
+        (2 * u6 + 8 * u3) * (2 * u6 + 8 * u3) +
+        (-4 * u5 - 2 * u4) * (-4 * u5 - 2 * u4) +
+        (-4 * u6 + 8 * u4) * (-4 * u6 + 8 * u4) +
+        (2 * u6 + 8 * u5) * (2 * u6 + 8 * u5) := by
+    grind
+  have hrhs_nn : 0 ≤
+      (u2 + 4 * u1) * (u2 + 4 * u1) +
+      (u3 - 2 * u1) * (u3 - 2 * u1) +
+      (u4 + 4 * u1) * (u4 + 4 * u1) +
+      (u5 - 2 * u1) * (u5 - 2 * u1) +
+      (u6 + 8 * u1) * (u6 + 8 * u1) +
+      (-4 * u3 - 2 * u2) * (-4 * u3 - 2 * u2) +
+      (-4 * u4 + 4 * u2) * (-4 * u4 + 4 * u2) +
+      (-4 * u5 - 2 * u2) * (-4 * u5 - 2 * u2) +
+      (-4 * u6 + 8 * u2) * (-4 * u6 + 8 * u2) +
+      (2 * u4 + 4 * u3) * (2 * u4 + 4 * u3) +
+      (2 * u5 - 2 * u3) * (2 * u5 - 2 * u3) +
+      (2 * u6 + 8 * u3) * (2 * u6 + 8 * u3) +
+      (-4 * u5 - 2 * u4) * (-4 * u5 - 2 * u4) +
+      (-4 * u6 + 8 * u4) * (-4 * u6 + 8 * u4) +
+      (2 * u6 + 8 * u5) * (2 * u6 + 8 * u5) := by
+    have s1 := int_sq_nonneg (u2 + 4 * u1)
+    have s2 := int_sq_nonneg (u3 - 2 * u1)
+    have s3 := int_sq_nonneg (u4 + 4 * u1)
+    have s4 := int_sq_nonneg (u5 - 2 * u1)
+    have s5 := int_sq_nonneg (u6 + 8 * u1)
+    have s6 := int_sq_nonneg (-4 * u3 - 2 * u2)
+    have s7 := int_sq_nonneg (-4 * u4 + 4 * u2)
+    have s8 := int_sq_nonneg (-4 * u5 - 2 * u2)
+    have s9 := int_sq_nonneg (-4 * u6 + 8 * u2)
+    have s10 := int_sq_nonneg (2 * u4 + 4 * u3)
+    have s11 := int_sq_nonneg (2 * u5 - 2 * u3)
+    have s12 := int_sq_nonneg (2 * u6 + 8 * u3)
+    have s13 := int_sq_nonneg (-4 * u5 - 2 * u4)
+    have s14 := int_sq_nonneg (-4 * u6 + 8 * u4)
+    have s15 := int_sq_nonneg (2 * u6 + 8 * u5)
+    omega
+  let delta := 1 * u1 - 4 * u2 + 2 * u3 - 4 * u4 + 2 * u5 - 8 * u6
+  have hcs : delta * delta ≤ 105 * (u1 * u1 + u2 * u2 + u3 * u3 + u4 * u4 + u5 * u5 + u6 * u6) := by
+    dsimp only [delta]; omega
+  have h4cs : 4 * (delta * delta) ≤ 105 * (M * M) := by
+    omega
+  refine ⟨h4cs, ?_⟩
+  by_cases hpos : 0 < 7 * M + delta
+  · exact hpos
+  · exfalso
+    have hneg : 7 * M ≤ -delta := by omega
+    have hsq_ge : (7 * M) * (7 * M) ≤ (-delta) * (-delta) :=
+      Int.mul_le_mul hneg hneg (by omega) (by omega)
+    have hdd : (-delta) * (-delta) = delta * delta := by simp [Int.neg_mul, Int.mul_neg]
+    rw [hdd] at hsq_ge
+    have h7M_sq : (7 * M) * (7 * M) = 49 * (M * M) := by grind
+    have hM2_pos : 0 < M * M := Int.mul_pos hM hM
+    omega
+
+/-- **Axiom-Free Ordered-Ring `> 1/(17k)` Euclidean Sup-Norm Gap Certificate (over `ℝ`, `ℚ`, `ℤ`):**
+    At scale `17` (so `y_i = 17 * k * δ_i` lies in `[17 * N_i - 1, 17 * N_i + 1]` for
+    `N = (3, 3, 5, 2, 4, 2)`), pure ring-order monotonicity proves
+    `y_1^2 - 4 y_2^2 + 2 y_3^2 - 4 y_4^2 + 2 y_5^2 - 8 y_6^2 ≥ 64 > 0`,
+    strictly contradicting Euclidean negative type `≤ 0` with zero axioms. -/
+theorem k6_sup_norm_euclidean_gap_17_ring {R : Type} (K : OrderedCommRing R)
+    (y1 y2 y3 y4 y5 y6 : R)
+    (h1 : K.le (K.ofInt 50) y1 ∧ K.le y1 (K.ofInt 52))
+    (h2 : K.le (K.ofInt 50) y2 ∧ K.le y2 (K.ofInt 52))
+    (h3 : K.le (K.ofInt 84) y3 ∧ K.le y3 (K.ofInt 86))
+    (h4 : K.le (K.ofInt 33) y4 ∧ K.le y4 (K.ofInt 35))
+    (h5 : K.le (K.ofInt 67) y5 ∧ K.le y5 (K.ofInt 69))
+    (h6 : K.le (K.ofInt 33) y6 ∧ K.le y6 (K.ofInt 35)) :
+    let pos := K.add (K.add (K.mul y1 y1) (K.mul (K.ofInt 2) (K.mul y3 y3)))
+                     (K.mul (K.ofInt 2) (K.mul y5 y5))
+    let neg := K.add (K.add (K.mul (K.ofInt 4) (K.mul y2 y2)) (K.mul (K.ofInt 4) (K.mul y4 y4)))
+                     (K.mul (K.ofInt 8) (K.mul y6 y6))
+    K.le (K.ofInt 64) (K.sub pos neg) ∧ K.lt K.zero (K.sub pos neg) := by
+  dsimp only
+  have sq_bnd : ∀ (lo hi : Int) (x : R), 0 ≤ lo →
+      (K.le (K.ofInt lo) x ∧ K.le x (K.ofInt hi)) →
+      (K.le (K.ofInt (lo * lo)) (K.mul x x) ∧ K.le (K.mul x x) (K.ofInt (hi * hi))) := by
+    intro lo hi x hlo ⟨hl, hu⟩
+    have h0lo : K.le K.zero (K.ofInt lo) := by rw [← K.ofInt_zero]; exact K.ofInt_le 0 lo hlo
+    have ⟨b1, b2⟩ := ring_sq_interval K (K.ofInt lo) x (K.ofInt hi) h0lo hl hu
+    rw [← K.ofInt_mul] at b1 b2
+    exact ⟨b1, b2⟩
+  have scale_le : ∀ (c : Int) {u v : R}, 0 ≤ c → K.le u v → K.le (K.mul (K.ofInt c) u) (K.mul (K.ofInt c) v) := by
+    intro c u v hc huv
+    have h0c : K.le K.zero (K.ofInt c) := by rw [← K.ofInt_zero]; exact K.ofInt_le 0 c hc
+    exact K.mul_le_mul_left_nonneg (K.ofInt c) u v h0c huv
+  have ⟨s1_lo, _⟩ := sq_bnd 50 52 y1 (by decide) h1
+  have ⟨_, s2_hi⟩ := sq_bnd 50 52 y2 (by decide) h2
+  have ⟨s3_lo, _⟩ := sq_bnd 84 86 y3 (by decide) h3
+  have ⟨_, s4_hi⟩ := sq_bnd 33 35 y4 (by decide) h4
+  have ⟨s5_lo, _⟩ := sq_bnd 67 69 y5 (by decide) h5
+  have ⟨_, s6_hi⟩ := sq_bnd 33 35 y6 (by decide) h6
+  have p3 := scale_le 2 (by decide) s3_lo; rw [← K.ofInt_mul] at p3
+  have p5 := scale_le 2 (by decide) s5_lo; rw [← K.ofInt_mul] at p5
+  have p13 := K.add_le_add _ _ _ _ s1_lo p3; rw [← K.ofInt_add] at p13
+  have p135 := K.add_le_add _ _ _ _ p13 p5; rw [← K.ofInt_add] at p135
+  have n2 := scale_le 4 (by decide) s2_hi; rw [← K.ofInt_mul] at n2
+  have n4 := scale_le 4 (by decide) s4_hi; rw [← K.ofInt_mul] at n4
+  have n6 := scale_le 8 (by decide) s6_hi; rw [← K.ofInt_mul] at n6
+  have n24 := K.add_le_add _ _ _ _ n2 n4; rw [← K.ofInt_add] at n24
+  have n246 := K.add_le_add _ _ _ _ n24 n6; rw [← K.ofInt_add] at n246
+  have hdiff := K.sub_le_sub _ _ _ _ p135 n246; rw [← K.ofInt_sub] at hdiff
+  -- Exact check: (50^2 + 2*84^2 + 2*67^2) - (4*52^2 + 4*35^2 + 8*35^2) = 25590 - 25516 = 74 >= 64!
+  have h64 : K.le (K.ofInt 64) (K.ofInt 74) := K.ofInt_le 64 74 (by decide)
+  have hlb : K.le (K.ofInt 64) _ := K.le_trans _ _ _ h64 hdiff
+  have h0_lt_64 : K.lt K.zero (K.ofInt 64) := by rw [← K.ofInt_zero]; exact K.ofInt_lt 0 64 (by decide)
+  exact ⟨hlb, K.lt_of_lt_of_le _ _ _ h0_lt_64 hlb⟩
 
 end LaminarQuantumShadows

@@ -7,7 +7,7 @@ public import LaminarQuantumShadows
 
 Every exported declaration in `LaminarQuantumShadows` is audited via `#guard_msgs in #print axioms`
 to confirm `0 sorry`, `0 native_decide` (`Lean.ofReduceBool` / `Lean.trustCompiler` absent), and
-standard Lean 4 kernel axioms only (with 7 core structural theorems depending on ZERO axioms).
+standard Lean 4 kernel axioms only (with 10 core structural theorems depending on ZERO axioms).
 -/
 
 /-- info: 'LaminarQuantumShadows.closed_k_tour_ge_two_width' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -109,3 +109,18 @@ info: 'LaminarQuantumShadows.nested_2x2x3x3_adapted_vs_unadapted_witness' depend
  Quot.sound]
 -/
 #guard_msgs in #print axioms LaminarQuantumShadows.nested_2x2x3x3_adapted_vs_unadapted_witness
+
+/-- info: 'LaminarQuantumShadows.saturated_path_prefix_telescoping' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LaminarQuantumShadows.saturated_path_prefix_telescoping
+
+/-- info: 'LaminarQuantumShadows.three_nested_chain_no_disjoint_orient' does not depend on any axioms -/
+#guard_msgs in #print axioms LaminarQuantumShadows.three_nested_chain_no_disjoint_orient
+
+/-- info: 'LaminarQuantumShadows.k6_m3k_constants_and_six_leg_witness' does not depend on any axioms -/
+#guard_msgs in #print axioms LaminarQuantumShadows.k6_m3k_constants_and_six_leg_witness
+
+/-- info: 'LaminarQuantumShadows.k6_cauchy_schwarz_m3k_positive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LaminarQuantumShadows.k6_cauchy_schwarz_m3k_positive
+
+/-- info: 'LaminarQuantumShadows.k6_sup_norm_euclidean_gap_17_ring' does not depend on any axioms -/
+#guard_msgs in #print axioms LaminarQuantumShadows.k6_sup_norm_euclidean_gap_17_ring

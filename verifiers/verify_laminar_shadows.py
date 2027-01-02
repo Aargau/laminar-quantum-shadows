@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Pure-Stdlib Zero-Float Verifier and 15-Mutant Self-Test Suite for:
+Pure-Stdlib Zero-Float Verifier and 18-Mutant Self-Test Suite for:
   "Wire-Shadow Dichotomies, All-Weight Modular Separation, and Arbitrary Laminar
-   Arithmetic Covering for Quantum Functionals" (v2)
+   Arithmetic Covering for Quantum Functionals" (v3)
   Author: Justin Bronder (Corabo Inc., bronder@corabo.com)
   Date:   January 1, 2027
 
@@ -1364,7 +1364,211 @@ def verify_nested_laminar_adapted_splitting() -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# 3. Twelve Real Function-Call Negative-Control Mutation Tests (--selftest)
+# 2c. Suite 6 (v3): k >= 6 Internal-Path Separation (m = 3^k), 6-Leg Census,
+#     and Delta_n(r) / W_n Restriction Sandwiches
+# ---------------------------------------------------------------------------
+
+def check_k6_m3k_witness(k: int, base: int = 3) -> dict[str, object]:
+    """
+    Validates Theorem 6.4 / Corollary 6.5 for k >= 6:
+      - Spine X_{k-6}-...-X_1-A-B-O-D-F-E with offshoot O-C (s_C = s_O = 0).
+      - Distinct-label distances k * d(u, v) = |s_u - s_v| + 1_{C in {u, v}}.
+      - Exactly k - 3 internal spine cuts, all separating L from E.
+      - Quartet {A, C, D, E} has fixed N = (3, 3, 5, 2, 4, 2), z = (1, 1, -4, 2),
+        w = (1, -4, 2, -4, 2, -8), sum(w_e N_e^2) = 7, sum(w_e^2) = 105 < 196,
+        and exact rational MVT check (33/64)^2 * 105 < 7^2.
+      - Requires base >= 3 (since log_2 has slope 1/ln(2) > 1/2 on [1, inf) and fails base-2 check).
+    """
+    if k < 6:
+        raise AssertionError(f"Expected k >= 6, got {k}")
+    if base < 3:
+        raise AssertionError(f"Base {base} < 3 violates MVT slope bound 1/(2 ln(base)) < 1/2")
+
+    coords: dict[str, int] = {"A": -2, "B": -1, "C": 0, "D": 1, "F": 2, "E": 3}
+    for i in range(1, k - 5):
+        coords[f"X{i}"] = -2 - i
+    if len(coords) != k:
+        raise AssertionError("Label count mismatch")
+
+    def n_dist(u: str, v: str) -> int:
+        if u == v:
+            return 0
+        return abs(coords[u] - coords[v]) + (1 if ("C" in (u, v)) else 0)
+
+    lengths: dict[int, int] = {}
+    for u, v in itertools.combinations(coords, 2):
+        d_uv = n_dist(u, v)
+        lengths[d_uv] = lengths.get(d_uv, 0) + 1
+    if min(lengths) != 1 or max(lengths) != k - 1:
+        raise AssertionError("Distance range mismatch")
+
+    # Verify k - 3 internal spine cuts (sizes 2 .. k - 2)
+    min_x = min(coords.values())
+    int_sizes = [
+        sum(1 for x in coords.values() if x <= b)
+        for b in range(min_x, 3)
+    ]
+    if [s for s in int_sizes if 2 <= s <= k - 2] != list(range(2, k - 1)):
+        raise AssertionError("Internal spine cut count mismatch")
+
+    # Quartet {A, C, D, E} negative-type certificate
+    z_vec = (1, 1, -4, 2)
+    w_vec = [a * b for a, b in itertools.combinations(z_vec, 2)]
+    n_vec = [n_dist(u, v) for u, v in itertools.combinations("ACDE", 2)]
+    if n_vec != [3, 3, 5, 2, 4, 2]:
+        raise AssertionError(f"Unexpected quartet distances {n_vec}")
+    if sum(w * n * n for w, n in zip(w_vec, n_vec)) != 7:
+        raise AssertionError("Signed quadratic form != 7")
+    if sum(w * w for w in w_vec) != 105 or not (105 < 4 * 7 * 7):
+        raise AssertionError("Cauchy-Schwarz sum of squared weights failed")
+    if sum(abs(w) for w in w_vec) != 21 or sum(abs(w) * n for w, n in zip(w_vec, n_vec)) != 57:
+        raise AssertionError("Linear weight sums mismatch")
+    if 7 * 17 * 17 - 114 * 17 - 21 != 64:
+        raise AssertionError("1/(17k) sup-norm gap identity failed")
+    for n_val in n_vec:
+        r_mvt = Fraction(1, base ** n_val - 1)
+        if not (r_mvt <= Fraction(1, 4 * n_val) and 2 * n_val * r_mvt + r_mvt * r_mvt <= Fraction(33, 64)):
+            raise AssertionError(f"MVT bound failed at n={n_val}, base={base}")
+    if not (33 * 33 * 105 < 7 * 7 * 64 * 64):
+        raise AssertionError("Rational MVT Cauchy-Schwarz inequality failed")
+
+    sum_sq = sum(cnt * (base ** (2 * d_l)) for d_l, cnt in lengths.items())
+    return {"k": k, "base": base, "m": base ** k, "fS": 1 + 2 * sum_sq, "fT": 2 * sum_sq, "lengths": lengths}
+
+
+def check_six_label_internal_path_census(max_allowed_disjoint_path: int = 2) -> dict[int, int]:
+    """
+    Exhaustively enumerates all 15,103 nonempty compatible split families (including leaf splits)
+    on k = 6 labels, verifies topological internal-edge classification, and checks:
+      disjoint_internal_orientation_exists <==> max_internal_path_length <= 2
+    on every single family (histogram {0: 813, 1: 3940, 2: 7110, 3: 3240}).
+    """
+    k = 6
+    full = (1 << k) - 1
+    labels = tuple(1 << i for i in range(k))
+    hist: dict[int, int] = {}
+
+    def sum_submasks(a: int, fam: tuple[int, ...]) -> int:
+        res = 0
+        for x in fam:
+            if a != x and (x & a) == x:
+                res |= x
+        return res
+
+    def extend(fam: tuple[int, ...], first: int) -> None:
+        for b in range(first, 1 << (k - 1)):
+            if any((b & a) not in (0, b, a) for a in fam):
+                continue
+            nfam = fam + (b,)
+            cells = [a & ~sum_submasks(a, nfam) for a in (*nfam, full)]
+            cells = [a for a in cells if a]
+            if sum(cells) != full:
+                raise AssertionError("Common-refinement partition sum mismatch")
+            internal = [a for a in nfam if a not in cells and (full ^ a) not in cells]
+            max_path = max(
+                sum(1 for a in internal if bool(a & i) != bool(a & j))
+                for i, j in itertools.combinations(labels, 2)
+            )
+            disjoint = any(
+                all((x & y) == 0 for x, y in itertools.combinations(orient, 2))
+                for orient in itertools.product(*[(a, full ^ a) for a in internal])
+            )
+            if disjoint != (max_path <= max_allowed_disjoint_path):
+                raise AssertionError(
+                    f"Disjoint-orientation equivalence failed: disjoint={disjoint}, max_path={max_path}"
+                )
+            hist[max_path] = hist.get(max_path, 0) + 1
+            extend(nfam, b + 1)
+
+    extend((), 1)
+    if sum(hist.values()) != 15103 or hist != {0: 813, 1: 3940, 2: 7110, 3: 3240}:
+        raise AssertionError(f"6-label census mismatch: {hist}")
+    return hist
+
+
+def check_delta_and_w_restriction_sandwiches(n: int = 4, r: int = 3) -> None:
+    """
+    Verifies Proposition 6.2 (over exact integers, valid in every characteristic):
+      (a) <r>_{1,n} <=_Z Delta_n(r) <=_Z prod_{j=1}^{n-1} <r>_{j,j+1}
+      (b) <2>_{1,n} <=_Z W_n <=_Z prod_{j=1}^{n-1} <2>_{j,j+1} (open bond-dim-2 MPS).
+    """
+    if n < 3 or r < 2:
+        raise AssertionError("Need n >= 3, r >= 2")
+
+    # (a) Delta_n(r): build from chain P_r via intermediate copy/delta map M(e_a otimes e_b) = delta_{ab} e_a
+    delta_from_chain: dict[tuple[int, ...], int] = {}
+    for bonds in itertools.product(range(r), repeat=n - 1):
+        # Intermediate sites j=1..n-2 enforce bonds[j-1] == bonds[j]
+        if all(bonds[j - 1] == bonds[j] for j in range(1, n - 1)):
+            tup = (bonds[0],) + tuple(bonds[j] for j in range(1, n - 1)) + (bonds[-1],)
+            delta_from_chain[tup] = delta_from_chain.get(tup, 0) + 1
+    expected_delta = {(a,) * n: 1 for a in range(r)}
+    if delta_from_chain != expected_delta:
+        raise AssertionError("Delta_n(r) <=_Z P_r upper restriction mismatch")
+
+    # Lower restriction: sum over all intermediate indices via all-ones functional lambda(e_a) = 1
+    epr_from_delta: dict[tuple[int, int], int] = {}
+    for tup, val in expected_delta.items():
+        key = (tup[0], tup[-1])
+        epr_from_delta[key] = epr_from_delta.get(key, 0) + val
+    if epr_from_delta != {(a, a): 1 for a in range(r)}:
+        raise AssertionError("<r>_{1,n} <=_Z Delta_n(r) lower restriction mismatch")
+
+    # (b) W_n from binary chain P_2 via bond-dim-2 open MPS:
+    # Left boundary state b_0 = 0, right boundary b_n = 1; site j maps (b_{j-1}, b_j):
+    # (0,0) -> e_0, (1,1) -> e_0, (0,1) -> e_1, (1,0) -> 0.
+    w_from_chain: dict[tuple[int, ...], int] = {}
+    for bonds in itertools.product((0, 1), repeat=n - 1):
+        ext = (0,) + bonds + (1,)
+        if any(ext[j] == 1 and ext[j + 1] == 0 for j in range(n)):
+            continue
+        out_tup = tuple(1 if (ext[j] == 0 and ext[j + 1] == 1) else 0 for j in range(n))
+        w_from_chain[out_tup] = w_from_chain.get(out_tup, 0) + 1
+    expected_w = {tuple(1 if i == pos else 0 for i in range(n)): 1 for pos in range(n)}
+    if w_from_chain != expected_w:
+        raise AssertionError("W_n <=_Z P_2 upper restriction mismatch")
+
+    # Lower restriction: project intermediate sites onto e_0* (coordinate 0)
+    epr_from_w: dict[tuple[int, int], int] = {}
+    for tup, val in expected_w.items():
+        if all(tup[j] == 0 for j in range(1, n - 1)):
+            # Swap 0<->1 on leg n to obtain diagonal sum_a e_a otimes e_a = <2>_{1,n}
+            key = (tup[0], 1 - tup[-1])
+            epr_from_w[key] = epr_from_w.get(key, 0) + val
+    if epr_from_w != {(0, 0): 1, (1, 1): 1}:
+        raise AssertionError("<2>_{1,n} <=_Z W_n lower restriction mismatch")
+
+
+def verify_v3_k6_and_path_sandwiches() -> dict[str, object]:
+    """
+    Suite 6 (v3):
+      - Verifies k >= 6 internal-path separation witness for all 6 <= k <= 100 at base m = 3^k.
+      - Checks exact k = 6 values m = 729, F^theta(S_6) = 163,999 > 163,998 = F^theta(T_6).
+      - Exhaustively checks all 15,103 six-label laminar families (11,863 disjoint-orientable,
+        3,240 with internal path length 3).
+      - Verifies Delta_n(r) and W_n exact 0/1 integer restriction sandwiches (n = 3, 4, 5).
+    """
+    w6 = check_k6_m3k_witness(6, base=3)
+    if not (w6["m"] == 729 and w6["fS"] == 163999 and w6["fT"] == 163998):
+        raise AssertionError(f"k=6 m=729 witness mismatch: {w6}")
+    if w6["lengths"] != {1: 3, 2: 4, 3: 4, 4: 3, 5: 1}:
+        raise AssertionError(f"k=6 distance multiplicities mismatch: {w6['lengths']}")
+    for k_val in range(7, 101):
+        check_k6_m3k_witness(k_val, base=3)
+    hist6 = check_six_label_internal_path_census(max_allowed_disjoint_path=2)
+    for n_val in (3, 4, 5):
+        check_delta_and_w_restriction_sandwiches(n=n_val, r=3)
+    return {
+        "k6_m": w6["m"],
+        "k6_fS": w6["fS"],
+        "k6_fT": w6["fT"],
+        "k_range_checked": (6, 100),
+        "census6": hist6,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 3. Eighteen Real Function-Call Negative-Control Mutation Tests (--selftest)
 # ---------------------------------------------------------------------------
 
 def run_mutation_selftests() -> int:
@@ -1553,6 +1757,24 @@ def run_mutation_selftests() -> int:
         )
     expect_reject("M14_unadapted_tree_peeling_rejected", bad_order_run)
 
+    # M15 (v3): Base-2 fails the m = base^k slope bound (1/ln(2) > 1/2)
+    expect_reject(
+        "M15_k6_base2_rejected",
+        lambda: check_k6_m3k_witness(6, base=2),
+    )
+
+    # M16 (v3): k = 5 rejected by k >= 6 internal-path witness
+    expect_reject(
+        "M16_k5_into_k6_witness_rejected",
+        lambda: check_k6_m3k_witness(5, base=3),
+    )
+
+    # M17 (v3): Wrong disjoint-orientation path threshold (<= 1 instead of <= 2) fails on 6-label census
+    expect_reject(
+        "M17_wrong_disjoint_path_threshold_1",
+        lambda: check_six_label_internal_path_census(max_allowed_disjoint_path=1),
+    )
+
     return rejected
 
 
@@ -1601,9 +1823,16 @@ def main() -> int:
         f"6-leg nested tree nonzero_pieces={r5['six_leg_nonzero_pieces']}, dim_Y_root={r5['six_leg_dim_Y_root']})"
     )
 
+    r6 = verify_v3_k6_and_path_sandwiches()
+    print(
+        f"[Suite 6: k>=6 Internal-Path Separation & Sandwiches (v3)] PASS "
+        f"(k=6..100 base=3 checked; k=6 m={r6['k6_m']}, F^theta(S)={r6['k6_fS']} > {r6['k6_fT']}=F^theta(T); "
+        f"6-label census={r6['census6']}; Delta_n/W_n sandwiches verified)"
+    )
+
     if args.selftest:
         n_mut = run_mutation_selftests()
-        print(f"[Adversarial Mutation Self-Tests] PASS ({n_mut}/15 real validator-call mutants rejected)")
+        print(f"[Adversarial Mutation Self-Tests] PASS ({n_mut}/18 real validator-call mutants rejected)")
 
     print("ALL ZERO-FLOAT VERIFICATIONS SUCCEEDED.")
     return 0
